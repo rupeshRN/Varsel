@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
@@ -68,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.varsel.expensetracker.ui.transaction.components.BottomActionBar
 import com.varsel.expensetracker.ui.transaction.components.CategorySection
 import com.varsel.expensetracker.ui.transaction.components.DescriptionSection
+import com.varsel.expensetracker.ui.transaction.components.ManualTransactionEditCard
 import com.varsel.expensetracker.ui.transaction.components.TransactionInfoSection
 import com.varsel.expensetracker.ui.transaction.components.TransactionLinkSection
 import com.varsel.expensetracker.ui.transaction.components.TransferLinkSection
@@ -125,11 +127,12 @@ fun TransactionDetailScreen(
                         onClick = onBackClick
                     ) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = "Back"
                         )
                     }
-                }
+                },
+                windowInsets = WindowInsets(0, 0, 0, 0)
             )
         },
         bottomBar = {
@@ -145,10 +148,18 @@ fun TransactionDetailScreen(
                         }
                     },
                     onSaveClick = {
-                        rememberSmartRule = false
-                        viewModel.setApplyToSimilar(false)
-                        viewModel.prepareSaveSmartRuleDialog()
-                        showSaveConfirmDialog = true
+                        if (isImported) {
+                            rememberSmartRule = false
+                            viewModel.setApplyToSimilar(false)
+                            viewModel.prepareSaveSmartRuleDialog()
+                            showSaveConfirmDialog = true
+                        } else {
+                            viewModel.saveChanges(
+                                createSmartRule = false,
+                                applyToSimilar = false,
+                                updateDescriptionForSimilar = false
+                            )
+                        }
                     },
                     saveEnabled = state.hasChanges && !state.isSaving,
                     isImported = isImported
@@ -236,9 +247,35 @@ fun TransactionDetailScreen(
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                                    ) {
+                                        Text(
+                                            text = "Manual Entry",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
+
+                    // Editable details for manual transactions
+                    if (!transaction.isImported) {
+                        ManualTransactionEditCard(
+                            amount = state.editableAmount,
+                            onAmountChanged = viewModel::updateAmount,
+                            type = state.selectedType,
+                            onTypeChanged = viewModel::updateType,
+                            dateTimestamp = state.selectedDateTimestamp,
+                            onDateChanged = viewModel::updateDateTimestamp,
+                            referenceNumber = state.editableReferenceNumber,
+                            onReferenceNumberChanged = viewModel::updateReferenceNumber
+                        )
                     }
 
                     // Description

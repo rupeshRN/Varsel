@@ -1,146 +1,153 @@
 package com.varsel.expensetracker.ui.dashboard.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.varsel.expensetracker.ui.components.BankLogoBadge
-import com.varsel.expensetracker.ui.model.AccountBalanceUiModel
 import com.varsel.expensetracker.ui.model.BalanceSummaryUiModel
 import kotlin.math.abs
 
 @Composable
 fun BalanceCard(
     summary: BalanceSummaryUiModel,
+    isBalanceHidden: Boolean = false,
+    showBreakdown: Boolean = true,
+    onToggleVisibility: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var isBalanceHidden by remember { mutableStateOf(false) }
     val isDark = isSystemInDarkTheme()
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        //--------------------------------------------------
-        // Hero Balance Card with Rich Tonal Depth Gradient
-        //--------------------------------------------------
-        val heroGradient = Brush.linearGradient(
-            colors = if (isDark) {
-                listOf(
-                    MaterialTheme.colorScheme.primaryContainer,
-                    MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
-                    MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
-                )
-            } else {
-                listOf(
-                    MaterialTheme.colorScheme.primaryContainer,
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-                )
-            }
-        )
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(26.dp),
-            shadowElevation = if (isDark) 2.dp else 4.dp,
-            tonalElevation = 4.dp,
-            border = androidx.compose.foundation.BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.25f else 0.18f)
+    // Hero Balance Card with Rich Tonal Depth Gradient
+    val heroGradient = Brush.linearGradient(
+        colors = if (isDark) {
+            listOf(
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+                MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
             )
+        } else {
+            listOf(
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+            )
+        }
+    )
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(26.dp),
+        shadowElevation = if (isDark) 2.dp else 4.dp,
+        tonalElevation = 4.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.25f else 0.18f)
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(heroGradient)
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(heroGradient)
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                // Header with Privacy Eye Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Header with Privacy Eye Toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Net Liquid Balance",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.5.sp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                            )
-                        }
+                    Text(
+                        text = "Net Liquid Balance",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.5.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    )
 
-                        IconButton(
-                            onClick = { isBalanceHidden = !isBalanceHidden },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isBalanceHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = if (isBalanceHidden) "Show balance" else "Hide balance",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    // Dominant Hero Balance Amount Display
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    IconButton(
+                        onClick = onToggleVisibility,
+                        modifier = Modifier.size(32.dp)
                     ) {
-                        Text(
-                            text = if (isBalanceHidden) "₹ ••••••••" else "₹%,.2f".format(summary.totalBalance),
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = 38.sp,
-                                lineHeight = 44.sp
-                            ),
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            letterSpacing = (-1).sp
+                        Icon(
+                            imageVector = if (isBalanceHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (isBalanceHidden) "Show balance" else "Hide balance",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
+                }
 
+                // Dominant Hero Balance Amount Display
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = if (isBalanceHidden) "₹ ••••••••" else "₹%,.2f".format(summary.totalBalance),
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 38.sp,
+                            lineHeight = 44.sp
+                        ),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        letterSpacing = (-1).sp
+                    )
+                }
+
+                if (showBreakdown) {
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f),
                         thickness = 1.dp
                     )
 
-                    // Monthly Income and Expense Pills with Strong Semantic Styling
+                    // Period Header showing that the timeframe controls Income & Expense
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Cash Flow",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.80f)
+                        )
+
+                        if (summary.periodLabel.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = summary.periodLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Income and Expense Pills with Strong Semantic Styling
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -162,128 +169,6 @@ fun BalanceCard(
                             isBalanceHidden = isBalanceHidden,
                             changePercent = summary.expenseChangePercent
                         )
-                    }
-                }
-            }
-        }
-
-        //--------------------------------------------------
-        // Account-wise Section (Slide Carousel for multiple)
-        //--------------------------------------------------
-        if (summary.accounts.isNotEmpty()) {
-            val listState = rememberLazyListState()
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CreditCard,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        val sectionTitle = if (summary.accounts.size == 1) {
-                            val acc = summary.accounts.first()
-                            val bankShort = if (acc.bankShortName.isNotBlank() && acc.bankShortName != "Bank") {
-                                acc.bankShortName
-                            } else if (acc.bankName.isNotBlank() && acc.bankName != "Bank Account") {
-                                com.varsel.expensetracker.util.BankInfoHelper.getBankShortName(acc.bankName)
-                            } else {
-                                "Bank"
-                            }
-                            if (bankShort != "Bank" && bankShort != "Bank Account") {
-                                if (bankShort.contains("Bank", ignoreCase = true) || bankShort.contains("Account", ignoreCase = true)) {
-                                    bankShort
-                                } else {
-                                    "$bankShort Account"
-                                }
-                            } else {
-                                "Bank Account"
-                            }
-                        } else {
-                            "Linked Accounts (${summary.accounts.size})"
-                        }
-                        Text(
-                            text = sectionTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    if (summary.accounts.size > 1) {
-                        Text(
-                            text = "Swipe to view →",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-
-                // If single account: full width card. If multiple: horizontal slide cards
-                if (summary.accounts.size == 1) {
-                    BankAccountCard(
-                        account = summary.accounts.first(),
-                        isBalanceHidden = isBalanceHidden,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        LazyRow(
-                            state = listState,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            contentPadding = PaddingValues(horizontal = 2.dp)
-                        ) {
-                            items(summary.accounts) { account ->
-                                BankAccountCard(
-                                    account = account,
-                                    isBalanceHidden = isBalanceHidden,
-                                    modifier = Modifier.width(260.dp)
-                                )
-                            }
-                        }
-
-                        // Slide Indicator Dots
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 2.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            summary.accounts.forEachIndexed { index, _ ->
-                                val isSelected = derivedStateOf {
-                                    listState.firstVisibleItemIndex == index
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 3.dp)
-                                        .height(4.dp)
-                                        .width(if (isSelected.value) 16.dp else 6.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isSelected.value) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                            }
-                                        )
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -369,76 +254,6 @@ private fun IncomeExpensePill(
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                 color = primaryColor
             )
-        }
-    }
-}
-
-@Composable
-private fun BankAccountCard(
-    account: AccountBalanceUiModel,
-    isBalanceHidden: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                BankLogoBadge(
-                    bankName = account.bankName,
-                    size = 34.dp
-                )
-
-                Column(modifier = Modifier.weight(1f)) {
-                    val displayName = if (account.bankShortName.isNotBlank() && account.bankShortName != "Bank") {
-                        account.bankShortName
-                    } else if (account.bankName.isNotBlank() && account.bankName != "Bank Account") {
-                        com.varsel.expensetracker.util.BankInfoHelper.getBankShortName(account.bankName)
-                    } else {
-                        "Bank Account"
-                    }
-                    Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = account.accountDisplayName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Available Balance",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = if (isBalanceHidden) "₹ •••••" else "₹%,.2f".format(account.balance),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
         }
     }
 }

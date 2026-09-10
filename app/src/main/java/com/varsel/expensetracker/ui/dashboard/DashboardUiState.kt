@@ -1,6 +1,7 @@
 package com.varsel.expensetracker.ui.dashboard
 
 import com.varsel.expensetracker.domain.model.loan.LoanSummary
+import com.varsel.expensetracker.ui.budget.model.BudgetUiModel
 import com.varsel.expensetracker.ui.model.BalanceSummaryUiModel
 import com.varsel.expensetracker.ui.model.FinancialInsight
 import com.varsel.expensetracker.ui.model.TransactionUiModel
@@ -20,6 +21,30 @@ data class DashboardUiState(
     val loans: List<LoanSummary> = emptyList(),
 
     val insights: List<FinancialInsight> = emptyList(),
+
+    val allBudgets: List<BudgetUiModel> = emptyList(),
+
+    val allGoals: List<BudgetUiModel> = emptyList(),
+
+    val visibleBudgets: List<BudgetUiModel> = emptyList(),
+
+    val visibleGoals: List<BudgetUiModel> = emptyList(),
+
+    val homeBudgetsSelection: String = "ALL",
+
+    val homeGoalsSelection: String = "ALL",
+
+    val totalBudgetLimit: Double = 0.0,
+
+    val totalBudgetSpent: Double = 0.0,
+
+    val totalGoalTarget: Double = 0.0,
+
+    val totalGoalSaved: Double = 0.0,
+
+    val isBalanceHidden: Boolean = false,
+
+    val showNetWorthBreakdown: Boolean = true,
 
     val isLoading: Boolean = true
 )

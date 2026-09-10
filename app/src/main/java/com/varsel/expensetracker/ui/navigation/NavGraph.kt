@@ -1,9 +1,11 @@
 package com.varsel.expensetracker.ui.navigation
 
+import android.net.Uri
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -24,6 +26,7 @@ import com.varsel.expensetracker.ui.category.CategoryScreen
 import com.varsel.expensetracker.ui.dashboard.DashboardScreen
 import com.varsel.expensetracker.ui.developer.DeveloperSettingsScreen
 import com.varsel.expensetracker.ui.financialevent.FinancialEventScreen
+import com.varsel.expensetracker.ui.heatmap.CalendarHeatmapScreen
 import com.varsel.expensetracker.ui.import_statement.ImportScreen
 import com.varsel.expensetracker.ui.loan.LoansScreen
 import com.varsel.expensetracker.ui.loan.add_edit.AddEditLoanScreen
@@ -32,6 +35,8 @@ import com.varsel.expensetracker.ui.more.MoreScreen
 import com.varsel.expensetracker.ui.more.SettingsDetailScreen
 import com.varsel.expensetracker.ui.reports.ReportsScreen
 import com.varsel.expensetracker.ui.settings.SettingsScreen
+import com.varsel.expensetracker.ui.settings.general.EditHomeScreen
+import com.varsel.expensetracker.ui.settings.general.GeneralSettingsScreen
 import com.varsel.expensetracker.ui.transaction.TransactionDetailScreen
 import com.varsel.expensetracker.ui.transaction.TransactionScreen
 
@@ -57,6 +62,10 @@ fun NavGraph(
                 onNavigateToImport = {
                     navController.navigate("import_statement")
                 },
+                onNavigateToImportWithUri = { uri ->
+                    val encodedUri = Uri.encode(uri.toString())
+                    navController.navigate("import_statement?initialUri=$encodedUri")
+                },
                 onNavigateToAnalytics = {
                     navController.navigate(AppDestination.Reports.route)
                 },
@@ -68,27 +77,27 @@ fun NavGraph(
                 },
                 onNavigateToLoans = {
                     navController.navigate("loans")
+                },
+                onNavigateToBudgets = {
+                    navController.navigate("budgets")
                 }
             )
         }
 
         composable(AppDestination.Transactions.route) {
 
-TransactionScreen(
-    viewModel = hiltViewModel(),
-
-    onBackClick = {
-        navController.popBackStack()
-    },
-
-    onTransactionClick = { transactionId ->
-
-        navController.navigate(
-            "transaction_detail/$transactionId"
-        )
-
-    }
-)
+            TransactionScreen(
+                viewModel = hiltViewModel(),
+                canNavigateBack = navController.previousBackStackEntry != null,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onTransactionClick = { transactionId ->
+                    navController.navigate(
+                        "transaction_detail/$transactionId"
+                    )
+                }
+            )
         }
 
 composable(
@@ -161,17 +170,23 @@ composable(AppDestination.Budgets.route) {
 }
 
 composable(
-    route = "budget_detail/{budgetId}",
+    route = "budget_detail/{budgetId}?referenceTime={referenceTime}",
     arguments = listOf(
         navArgument("budgetId") {
+            type = NavType.LongType
+            defaultValue = 0L
+        },
+        navArgument("referenceTime") {
             type = NavType.LongType
             defaultValue = 0L
         }
     )
 ) { backStackEntry ->
     val budgetId = backStackEntry.arguments?.getLong("budgetId") ?: 0L
+    val referenceTime = backStackEntry.arguments?.getLong("referenceTime") ?: 0L
     BudgetDetailScreen(
         budgetId = budgetId,
+        referenceTime = if (referenceTime > 0L) referenceTime else System.currentTimeMillis(),
         viewModel = hiltViewModel(),
         onBackClick = {
             navController.popBackStack()
@@ -200,6 +215,9 @@ composable(
         viewModel = hiltViewModel(),
         onBackClick = {
             navController.popBackStack()
+        },
+        onNavigateToPeriodDetail = { id, refTime ->
+            navController.navigate("budget_detail/$id?referenceTime=$refTime")
         }
     )
 }
@@ -208,6 +226,10 @@ composable(AppDestination.Reports.route) {
 
     ReportsScreen(
         viewModel = hiltViewModel(),
+
+        onBackClick = {
+            navController.popBackStack()
+        },
 
         onTransactionClick = { transactionId ->
             navController.navigate(
@@ -224,6 +246,17 @@ composable(AppDestination.Reports.route) {
     )
 }
 
+        composable(AppDestination.CalendarHeatmap.route) {
+            CalendarHeatmapScreen(
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onTransactionClick = { transactionId ->
+                    navController.navigate("transaction_detail/$transactionId")
+                }
+            )
+        }
+
         composable(AppDestination.More.route) {
 
             MoreScreen(
@@ -235,6 +268,21 @@ composable(AppDestination.Reports.route) {
                 },
                 onBudgetsClick = {
                     navController.navigate(AppDestination.Budgets.route)
+                },
+                onReportsClick = {
+                    navController.navigate(AppDestination.Reports.route)
+                },
+                onTransactionsClick = {
+                    navController.navigate(AppDestination.Transactions.route)
+                },
+                onHeatmapClick = {
+                    navController.navigate(AppDestination.CalendarHeatmap.route)
+                },
+                onSettingsClick = {
+                    navController.navigate("settings")
+                },
+                onGeneralSettingsClick = {
+                    navController.navigate("general_settings")
                 }
             )
         }
@@ -244,6 +292,9 @@ composable(AppDestination.Reports.route) {
             SettingsScreen(
                 onBackClick = {
                     navController.popBackStack()
+                },
+                onGeneralClick = {
+                    navController.navigate("general_settings")
                 },
                 onCategoriesClick = {
                     navController.navigate("categories")
@@ -259,6 +310,25 @@ composable(AppDestination.Reports.route) {
                 },
                 onAboutClick = {
                     navController.navigate("about")
+                }
+            )
+        }
+
+        composable("general_settings") {
+            GeneralSettingsScreen(
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onNavigateToEditHome = {
+                    navController.navigate("edit_home")
+                }
+            )
+        }
+
+        composable("edit_home") {
+            EditHomeScreen(
+                onBackClick = {
+                    navController.popBackStack()
                 }
             )
         }
@@ -332,9 +402,23 @@ composable(AppDestination.Reports.route) {
             )
         }
 
-        composable("import_statement") {
+        composable(
+            route = "import_statement?initialUri={initialUri}",
+            arguments = listOf(
+                navArgument("initialUri") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val initialUriStr = backStackEntry.arguments?.getString("initialUri")
+            val initialUri = remember(initialUriStr) {
+                initialUriStr?.let { Uri.parse(Uri.decode(it)) }
+            }
 
             ImportScreen(
+                initialFileUri = initialUri,
                 onBackClick = {
                     navController.popBackStack()
                 },
