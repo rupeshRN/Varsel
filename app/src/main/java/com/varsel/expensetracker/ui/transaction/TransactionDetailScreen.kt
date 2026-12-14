@@ -49,6 +49,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,7 +69,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.varsel.expensetracker.ui.components.AppErrorBanner
+import com.varsel.expensetracker.ui.components.InlineErrorView
 import com.varsel.expensetracker.ui.transaction.components.BottomActionBar
 import com.varsel.expensetracker.ui.transaction.components.CategorySection
 import com.varsel.expensetracker.ui.transaction.components.DescriptionSection
@@ -75,6 +82,8 @@ import com.varsel.expensetracker.ui.transaction.components.TransactionLinkSectio
 import com.varsel.expensetracker.ui.transaction.components.TransferLinkSection
 import com.varsel.expensetracker.domain.model.TransactionRole
 import com.varsel.expensetracker.domain.model.TransactionType
+import com.varsel.expensetracker.util.AppErrorMessageMapper
+import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -90,6 +99,7 @@ fun TransactionDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val saveCompleted by viewModel.saveCompleted.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var showSaveConfirmDialog by remember { mutableStateOf(false) }
     var rememberSmartRule by remember { mutableStateOf(false) }
@@ -106,6 +116,21 @@ fun TransactionDetailScreen(
         viewModel.loadTransaction(transactionId)
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.errorEvents.collectLatest { event ->
+            val message = AppErrorMessageMapper.getUserMessage(event.error)
+            val action = AppErrorMessageMapper.getActionSuggestion(event.error)
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = if (event.retryAction != null) (action ?: "Retry") else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                event.retryAction?.invoke()
+            }
+        }
+    }
+
     //--------------------------------------------------
     // Handle successful save
     //--------------------------------------------------
@@ -117,6 +142,7 @@ fun TransactionDetailScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
@@ -139,6 +165,12 @@ fun TransactionDetailScreen(
             val state = uiState as? TransactionDetailUiState.Loaded
             if (state != null) {
                 val isImported = state.transaction.isImported
+                val parsedAmount = if (!isImported) state.editableAmount.toDoubleOrNull() else null
+                val isCurrentExpense = if (!isImported) {
+                    state.selectedType == TransactionType.EXPENSE || state.selectedType == TransactionType.DEBIT
+                } else {
+                    state.transaction.type != TransactionType.INCOME && state.transaction.type != TransactionType.CREDIT
+                }
                 BottomActionBar(
                     onDeleteClick = {
                         if (isImported) {
@@ -161,8 +193,10 @@ fun TransactionDetailScreen(
                             )
                         }
                     },
-                    saveEnabled = state.hasChanges && !state.isSaving,
-                    isImported = isImported
+                    saveEnabled = (state.hasChanges || (!isImported && state.editableAmount.isNotBlank())) && !state.isSaving,
+                    isImported = isImported,
+                    amount = parsedAmount,
+                    isExpense = isCurrentExpense
                 )
             }
         }
@@ -177,12 +211,29 @@ fun TransactionDetailScreen(
         ) {
             when (val state = uiState) {
                 TransactionDetailUiState.Loading -> {
-                    Text("Loading...")
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(40.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
                 }
                 is TransactionDetailUiState.Error -> {
-                    Text(state.message)
+                    InlineErrorView(
+                        error = state.error,
+                        onRetry = { viewModel.loadTransaction(transactionId) }
+                    )
                 }
                 is TransactionDetailUiState.Loaded -> {
+                    if (state.error != null) {
+                        AppErrorBanner(
+                            error = state.error,
+                            onDismiss = { viewModel.loadTransaction(transactionId) },
+                            onRetry = { viewModel.loadTransaction(transactionId) }
+                        )
+                    }
                     val transaction = state.transaction
                     val isIncome = transaction.type == TransactionType.INCOME || transaction.type == TransactionType.CREDIT
                     val isTransfer = state.selectedRole == TransactionRole.TRANSFER_IN || state.selectedRole == TransactionRole.TRANSFER_OUT
@@ -196,46 +247,46 @@ fun TransactionDetailScreen(
 
                     val typeLabel = if (isTransfer) "(Transfer)" else transaction.type.name
 
-                    // Hero Transaction Header Card
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = (if (isIncome) "+ ₹" else "- ₹") + "%,.2f".format(kotlin.math.abs(transaction.amount)),
-                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                                color = headerColor
+                    if (transaction.isImported) {
+                        // Hero Transaction Header Card for Bank Statement transactions
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = headerColor.copy(alpha = 0.12f)
-                                ) {
-                                    Text(
-                                        text = typeLabel,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = headerColor,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
+                                Text(
+                                    text = (if (isIncome) "+ ₹" else "- ₹") + "%,.2f".format(kotlin.math.abs(transaction.amount)),
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = headerColor
+                                )
 
-                                if (transaction.isImported) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = headerColor.copy(alpha = 0.12f)
+                                    ) {
+                                        Text(
+                                            text = typeLabel,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = headerColor,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
@@ -247,19 +298,43 @@ fun TransactionDetailScreen(
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
-                                } else {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                                    ) {
-                                        Text(
-                                            text = "Manual Entry",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
-                                    }
                                 }
+                            }
+                        }
+                    } else {
+                        // Header title for manual transactions matching Add entry page
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                val isEditExpense = state.selectedType == TransactionType.EXPENSE || state.selectedType == TransactionType.DEBIT
+                                Text(
+                                    text = if (isEditExpense) "Edit Expense" else "Edit Income",
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.5).sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Update details for this manual transaction",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            ) {
+                                Text(
+                                    text = "Manual Entry",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
                             }
                         }
                     }
@@ -281,13 +356,15 @@ fun TransactionDetailScreen(
                     // Description
                     DescriptionSection(
                         description = state.editableDescription,
-                        onDescriptionChanged = viewModel::updateDescription
+                        onDescriptionChanged = viewModel::updateDescription,
+                        isManual = !transaction.isImported,
+                        transactionType = if (!transaction.isImported) state.selectedType else transaction.type
                     )
 
                     // Category
                     CategorySection(
                         selectedCategory = state.selectedCategory,
-                        transactionType = transaction.type,
+                        transactionType = if (!transaction.isImported) state.selectedType else transaction.type,
                         availableCategories = state.categories,
                         onCategorySelected = viewModel::updateCategory,
                         onNewCategoryClick = {

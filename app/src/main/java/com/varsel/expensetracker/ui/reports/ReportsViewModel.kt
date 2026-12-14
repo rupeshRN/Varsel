@@ -1,7 +1,10 @@
 package com.varsel.expensetracker.ui.reports
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.varsel.expensetracker.domain.engine.FinancialEventStatusCalculator
+import com.varsel.expensetracker.domain.model.FinancialEventStatusFilter
 import com.varsel.expensetracker.domain.model.Transaction
 import com.varsel.expensetracker.domain.model.TransactionLinkGroup
 import com.varsel.expensetracker.domain.model.TransactionRole
@@ -10,15 +13,22 @@ import com.varsel.expensetracker.domain.repository.TransactionLinkGroupRepositor
 import com.varsel.expensetracker.domain.repository.TransactionRepository
 import com.varsel.expensetracker.data.repository.FinancialEventAllocationRepository
 import com.varsel.expensetracker.data.local.entity.FinancialEventAllocationEntity
+import com.varsel.expensetracker.util.AppError
+import com.varsel.expensetracker.util.AppErrorMessageMapper
+import com.varsel.expensetracker.util.SafeErrorHandler
+import com.varsel.expensetracker.util.SafeLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -74,15 +84,106 @@ import java.util.Locale
  */
 @HiltViewModel
 class ReportsViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     private val transactionRepository: TransactionRepository,
     private val transactionLinkGroupRepository: TransactionLinkGroupRepository,
     private val financialEventAllocationRepository: FinancialEventAllocationRepository
 ) : ViewModel() {
 
+    companion object {
+        const val KEY_PERIOD_FILTER = "reports_period_filter"
+        const val KEY_REPORT_PERIOD = "reports_report_period"
+        const val KEY_SELECTED_MONTH = "reports_selected_month"
+        const val KEY_CUSTOM_START_DATE = "reports_custom_start_date"
+        const val KEY_CUSTOM_END_DATE = "reports_custom_end_date"
+        const val KEY_SELECTED_ACCOUNT_IDS = "reports_selected_account_ids"
+        const val KEY_CURRENT_TAB = "reports_current_tab"
+        const val KEY_SELECTED_FLOW = "reports_selected_flow"
+        const val KEY_COMPARISON_WINDOW = "reports_comparison_window"
+        const val KEY_COMPARISON_FLOW = "reports_comparison_flow"
+        const val KEY_EVENT_STATUS_FILTER = "reports_event_status_filter"
+    }
+
+    private val initialPeriodFilter: PeriodFilter =
+        savedStateHandle.get<String>(KEY_PERIOD_FILTER)?.let { name ->
+            runCatching { PeriodFilter.valueOf(name) }.getOrNull()
+        } ?: PeriodFilter.THIS_MONTH
+
+    private val initialReportPeriod: ReportPeriod =
+        savedStateHandle.get<String>(KEY_REPORT_PERIOD)?.let { name ->
+            runCatching { ReportPeriod.valueOf(name) }.getOrNull()
+        } ?: when (initialPeriodFilter) {
+            PeriodFilter.THIS_MONTH, PeriodFilter.LAST_3_MONTHS, PeriodFilter.LAST_6_MONTHS -> ReportPeriod.MONTH
+            PeriodFilter.YEAR_TO_DATE -> ReportPeriod.YEAR
+            PeriodFilter.CUSTOM -> ReportPeriod.CUSTOM
+        }
+
+    private val initialSelectedMonth: YearMonth =
+        savedStateHandle.get<String>(KEY_SELECTED_MONTH)?.let { str ->
+            runCatching { YearMonth.parse(str) }.getOrNull()
+        } ?: YearMonth.now()
+
+    private val initialCustomStartDate: LocalDate =
+        savedStateHandle.get<String>(KEY_CUSTOM_START_DATE)?.let { str ->
+            runCatching { LocalDate.parse(str) }.getOrNull()
+        } ?: LocalDate.now().withDayOfMonth(1)
+
+    private val initialCustomEndDate: LocalDate =
+        savedStateHandle.get<String>(KEY_CUSTOM_END_DATE)?.let { str ->
+            runCatching { LocalDate.parse(str) }.getOrNull()
+        } ?: LocalDate.now()
+
+    private val initialSelectedAccountIds: Set<String> = when {
+        savedStateHandle.contains(KEY_SELECTED_ACCOUNT_IDS) -> {
+            val list = savedStateHandle.get<List<String>>(KEY_SELECTED_ACCOUNT_IDS)
+            list?.toSet() ?: emptySet()
+        }
+        savedStateHandle.contains("accountId") -> {
+            val singleId = savedStateHandle.get<String>("accountId")
+            if (!singleId.isNullOrBlank()) setOf(singleId) else emptySet()
+        }
+        else -> emptySet()
+    }
+
+    private val initialCurrentTab: ReportsTab =
+        savedStateHandle.get<String>(KEY_CURRENT_TAB)?.let { name ->
+            runCatching { ReportsTab.valueOf(name) }.getOrNull()
+        } ?: ReportsTab.OVERVIEW
+
+    private val initialSelectedFlow: ReportsFlow =
+        savedStateHandle.get<String>(KEY_SELECTED_FLOW)?.let { name ->
+            runCatching { ReportsFlow.valueOf(name) }.getOrNull()
+        } ?: ReportsFlow.EXPENSES
+
+    private val initialComparisonWindow: ComparisonWindow =
+        savedStateHandle.get<String>(KEY_COMPARISON_WINDOW)?.let { name ->
+            runCatching { ComparisonWindow.valueOf(name) }.getOrNull()
+        } ?: ComparisonWindow.THREE_MONTHS
+
+    private val initialComparisonFlow: ReportsFlow =
+        savedStateHandle.get<String>(KEY_COMPARISON_FLOW)?.let { name ->
+            runCatching { ReportsFlow.valueOf(name) }.getOrNull()
+        } ?: ReportsFlow.EXPENSES
+
+    private val initialEventStatusFilter: FinancialEventStatusFilter =
+        savedStateHandle.get<String>(KEY_EVENT_STATUS_FILTER)?.let { name ->
+            runCatching { FinancialEventStatusFilter.valueOf(name) }.getOrNull()
+        } ?: FinancialEventStatusFilter.ALL
+
     private val _uiState = MutableStateFlow(
         ReportsUiState(
             isLoading = true,
-            selectedMonth = YearMonth.now()
+            periodFilter = initialPeriodFilter,
+            period = initialReportPeriod,
+            selectedMonth = initialSelectedMonth,
+            customStartDate = initialCustomStartDate,
+            customEndDate = initialCustomEndDate,
+            selectedAccountIds = initialSelectedAccountIds,
+            currentTab = initialCurrentTab,
+            selectedFlow = initialSelectedFlow,
+            comparisonWindow = initialComparisonWindow,
+            comparisonFlow = initialComparisonFlow,
+            selectedEventStatusFilter = initialEventStatusFilter
         )
     )
 
@@ -111,10 +212,17 @@ class ReportsViewModel @Inject constructor(
     // ------------------------------------------------------------------------
 
     fun selectReportsTab(tab: ReportsTab) {
+        savedStateHandle[KEY_CURRENT_TAB] = tab.name
         _uiState.value = _uiState.value.copy(currentTab = tab)
     }
 
+    fun selectEventStatusFilter(filter: FinancialEventStatusFilter) {
+        savedStateHandle[KEY_EVENT_STATUS_FILTER] = filter.name
+        _uiState.value = _uiState.value.copy(selectedEventStatusFilter = filter)
+    }
+
     fun selectComparisonWindow(window: ComparisonWindow) {
+        savedStateHandle[KEY_COMPARISON_WINDOW] = window.name
         _uiState.value = _uiState.value.copy(
             comparisonWindow = window,
             isLoading = true
@@ -123,6 +231,7 @@ class ReportsViewModel @Inject constructor(
     }
 
     fun selectComparisonFlow(flow: ReportsFlow) {
+        savedStateHandle[KEY_COMPARISON_FLOW] = flow.name
         _uiState.value = _uiState.value.copy(
             comparisonFlow = flow,
             isLoading = true
@@ -140,30 +249,33 @@ class ReportsViewModel @Inject constructor(
 fun selectPeriod(
     periodFilter: PeriodFilter
 ) {
+    val newPeriod = when (periodFilter) {
+        PeriodFilter.THIS_MONTH ->
+            ReportPeriod.MONTH
+
+        PeriodFilter.LAST_3_MONTHS ->
+            ReportPeriod.MONTH
+
+        PeriodFilter.LAST_6_MONTHS ->
+            ReportPeriod.MONTH
+
+        PeriodFilter.YEAR_TO_DATE ->
+            ReportPeriod.YEAR
+
+        PeriodFilter.CUSTOM ->
+            ReportPeriod.CUSTOM
+    }
+    val currentNow = YearMonth.now()
+
+    savedStateHandle[KEY_PERIOD_FILTER] = periodFilter.name
+    savedStateHandle[KEY_REPORT_PERIOD] = newPeriod.name
+    savedStateHandle[KEY_SELECTED_MONTH] = currentNow.toString()
 
     _uiState.value =
         _uiState.value.copy(
             periodFilter = periodFilter,
-            selectedMonth = YearMonth.now(),
-
-            period =
-                when (periodFilter) {
-                    PeriodFilter.THIS_MONTH ->
-                        ReportPeriod.MONTH
-
-                    PeriodFilter.LAST_3_MONTHS ->
-                        ReportPeriod.MONTH
-
-                    PeriodFilter.LAST_6_MONTHS ->
-                        ReportPeriod.MONTH
-
-                    PeriodFilter.YEAR_TO_DATE ->
-                        ReportPeriod.YEAR
-
-                    PeriodFilter.CUSTOM ->
-                        ReportPeriod.CUSTOM
-                },
-
+            selectedMonth = currentNow,
+            period = newPeriod,
             selectedExpenseCategory = null,
             selectedIncomeCategory = null,
             drillDownState =
@@ -187,6 +299,11 @@ fun setCustomDateRange(
     if (endDate.isBefore(startDate)) {
         return
     }
+
+    savedStateHandle[KEY_PERIOD_FILTER] = PeriodFilter.CUSTOM.name
+    savedStateHandle[KEY_REPORT_PERIOD] = ReportPeriod.CUSTOM.name
+    savedStateHandle[KEY_CUSTOM_START_DATE] = startDate.toString()
+    savedStateHandle[KEY_CUSTOM_END_DATE] = endDate.toString()
 
     _uiState.value =
         _uiState.value.copy(
@@ -245,6 +362,8 @@ fun setCustomDateRange(
     private fun navigatePeriod(
         month: YearMonth
     ) {
+        savedStateHandle[KEY_SELECTED_MONTH] = month.toString()
+
         _uiState.value =
             _uiState.value.copy(
                 selectedMonth = month,
@@ -261,6 +380,9 @@ fun setCustomDateRange(
 private fun updateSelectedMonth(
     month: YearMonth
 ) {
+    savedStateHandle[KEY_PERIOD_FILTER] = PeriodFilter.THIS_MONTH.name
+    savedStateHandle[KEY_REPORT_PERIOD] = ReportPeriod.MONTH.name
+    savedStateHandle[KEY_SELECTED_MONTH] = month.toString()
 
     _uiState.value =
         _uiState.value.copy(
@@ -350,6 +472,8 @@ private fun updateSelectedMonth(
     private fun applyAccountSelection(
         accountIds: Set<String>
     ) {
+        savedStateHandle[KEY_SELECTED_ACCOUNT_IDS] = ArrayList(accountIds)
+
         _uiState.value =
             _uiState.value.copy(
                 selectedAccountIds = accountIds,
@@ -369,6 +493,7 @@ private fun updateSelectedMonth(
     fun selectFlow(
         flow: ReportsFlow
     ) {
+        savedStateHandle[KEY_SELECTED_FLOW] = flow.name
         _uiState.value =
             _uiState.value.copy(
                 selectedFlow = flow,
@@ -404,34 +529,78 @@ private fun updateSelectedMonth(
 
     fun openCategoryDrillDown(
         categoryName: String,
-        flow: ReportsFlow = _uiState.value.selectedFlow
+        flow: ReportsFlow = _uiState.value.selectedFlow,
+        isComparison: Boolean = (_uiState.value.currentTab == ReportsTab.COMPARE)
     ) {
         val state = _uiState.value
+
+        val (reportRange, comparisonMonths, periodLabel, totalCategoryAmount, totalFlowAmount, trendText) = if (isComparison) {
+            val count = state.comparisonWindow.monthsCount
+            val months = (count - 1 downTo 0).map { offset ->
+                state.selectedMonth.minusMonths(offset.toLong())
+            }
+            val range = ReportDateRange(months.first().atDay(1), months.last().atEndOfMonth())
+            val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy")
+            val pLabel = "${months.first().format(monthFmt)} – ${months.last().format(monthFmt)} (${state.comparisonWindow.label})"
+
+            val compItem = state.comparisonItems.firstOrNull { it.category.equals(categoryName, ignoreCase = true) }
+            val catTotal = compItem?.monthlyTotals?.sumOf { it.amount }
+            val flowTotal = state.comparisonItems.sumOf { item -> item.monthlyTotals.sumOf { m -> m.amount } }
+
+            val trend = compItem?.let { item ->
+                if (item.isNew) {
+                    "New"
+                } else if (item.isEliminated) {
+                    "Eliminated"
+                } else {
+                    val sign = if (item.percentageChange >= 0) "+" else ""
+                    "${sign}${item.percentageChange.toInt()}% vs ${item.baselineMonth.format(monthFmt)}"
+                }
+            }
+
+            ComparisonDrillDownConfig(
+                range = range,
+                comparisonMonths = months,
+                periodLabel = pLabel,
+                totalCategoryAmount = catTotal,
+                totalFlowAmount = flowTotal,
+                trendText = trend
+            )
+        } else {
+            val catTotal = when (flow) {
+                ReportsFlow.EXPENSES -> {
+                    state.expenseCategories.firstOrNull { it.category.equals(categoryName, ignoreCase = true) }?.totalAmount
+                }
+                ReportsFlow.INCOME -> {
+                    state.incomeCategories.firstOrNull { it.category.equals(categoryName, ignoreCase = true) }?.totalAmount
+                }
+            }
+
+            val flowTotal = when (flow) {
+                ReportsFlow.EXPENSES -> state.cashFlow.effectiveExpense
+                ReportsFlow.INCOME -> state.cashFlow.actualIncome
+            }
+
+            ComparisonDrillDownConfig(
+                range = state.dateRange,
+                comparisonMonths = emptyList(),
+                periodLabel = state.formattedPeriodLabel,
+                totalCategoryAmount = catTotal,
+                totalFlowAmount = flowTotal,
+                trendText = null
+            )
+        }
+
         val items = buildCategoryDrillDownItems(
             categoryName = categoryName,
             flow = flow,
-            selectedMonth = state.selectedMonth,
+            reportRange = reportRange,
             selectedAccountIds = state.selectedAccountIds
         )
 
-        val totalCategoryAmount = when (flow) {
-            ReportsFlow.EXPENSES -> {
-                state.expenseCategories.firstOrNull { it.category.equals(categoryName, ignoreCase = true) }?.totalAmount
-                    ?: items.sumOf { it.amount }
-            }
-            ReportsFlow.INCOME -> {
-                state.incomeCategories.firstOrNull { it.category.equals(categoryName, ignoreCase = true) }?.totalAmount
-                    ?: items.sumOf { it.amount }
-            }
-        }
-
-        val totalFlowAmount = when (flow) {
-            ReportsFlow.EXPENSES -> state.cashFlow.effectiveExpense
-            ReportsFlow.INCOME -> state.cashFlow.actualIncome
-        }
-
+        val finalCategoryTotal = totalCategoryAmount ?: items.sumOf { it.amount }
         val percent = if (totalFlowAmount > 0.0) {
-            (totalCategoryAmount / totalFlowAmount) * 100.0
+            (finalCategoryTotal / totalFlowAmount) * 100.0
         } else {
             0.0
         }
@@ -441,13 +610,35 @@ private fun updateSelectedMonth(
                 isVisible = true,
                 categoryName = categoryName,
                 flow = flow,
-                totalCategoryAmount = totalCategoryAmount,
+                totalCategoryAmount = finalCategoryTotal,
                 percentOfTotal = percent,
-                periodLabel = state.formattedPeriodLabel,
+                periodLabel = periodLabel,
                 month = state.selectedMonth,
                 items = items,
-                searchQuery = ""
+                searchQuery = "",
+                isComparisonMode = isComparison,
+                selectedMonthFilter = null,
+                comparisonMonths = comparisonMonths,
+                trendText = trendText
             )
+        )
+    }
+
+    fun openComparisonCategoryDrillDown(
+        categoryName: String
+    ) {
+        val flow = _uiState.value.comparisonFlow
+        if (flow == ReportsFlow.EXPENSES) {
+            _uiState.value = _uiState.value.copy(selectedExpenseCategory = categoryName)
+        } else {
+            _uiState.value = _uiState.value.copy(selectedIncomeCategory = categoryName)
+        }
+        openCategoryDrillDown(categoryName, flow, isComparison = true)
+    }
+
+    fun selectDrillDownMonthFilter(month: YearMonth?) {
+        _uiState.value = _uiState.value.copy(
+            drillDownState = _uiState.value.drillDownState.copy(selectedMonthFilter = month)
         )
     }
 
@@ -465,17 +656,23 @@ private fun updateSelectedMonth(
         )
     }
 
+    private data class ComparisonDrillDownConfig(
+        val range: ReportDateRange,
+        val comparisonMonths: List<YearMonth>,
+        val periodLabel: String,
+        val totalCategoryAmount: Double?,
+        val totalFlowAmount: Double,
+        val trendText: String?
+    )
+
     private fun buildCategoryDrillDownItems(
         categoryName: String,
         flow: ReportsFlow,
-        selectedMonth: YearMonth,
+        reportRange: ReportDateRange,
         selectedAccountIds: Set<String>
     ): List<CategoryDrillDownItem> {
-        val reportRange = _uiState.value.dateRange
         val periodTransactions = latestTransactions.filter { transaction ->
-            transaction.belongsToDateRange(
-                reportRange
-            )
+            transaction.belongsToDateRange(reportRange)
         }
         val filteredTransactions = filterByAccounts(periodTransactions, selectedAccountIds)
         val allFilteredTransactions = filterByAccounts(latestTransactions, selectedAccountIds)
@@ -495,6 +692,11 @@ private fun updateSelectedMonth(
                 .forEach { tx ->
                     val unallocated = getUnallocatedAmount(tx, latestAllocations)
                     if (unallocated > 0.0) {
+                        val txMonth = Instant.ofEpochMilli(tx.dateTimestamp)
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                            .let { YearMonth.of(it.year, it.month) }
+
                         result.add(
                             CategoryDrillDownItem(
                                 transactionId = tx.id,
@@ -504,7 +706,8 @@ private fun updateSelectedMonth(
                                 amount = unallocated,
                                 isExpense = true,
                                 accountLast4 = tx.accountLast4,
-                                isEventAllocation = false
+                                isEventAllocation = false,
+                                month = txMonth
                             )
                         )
                     }
@@ -517,20 +720,23 @@ private fun updateSelectedMonth(
                     reportRange.contains(event.finalMonth.atDay(1)) &&
                     event.netCost > 0.0
                 ) {
-                    // Include event root/rep item or top transaction
                     val primaryTx = event.eventTransactions.firstOrNull()
+                    val evDate = primaryTx?.dateTimestamp
+                        ?: event.finalMonth.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
                     result.add(
                         CategoryDrillDownItem(
                             transactionId = primaryTx?.id ?: 0L,
                             description = event.group.groupName,
                             category = event.group.category,
-                            dateTimestamp = primaryTx?.dateTimestamp ?: System.currentTimeMillis(),
+                            dateTimestamp = evDate,
                             amount = event.netCost,
                             isExpense = true,
                             accountLast4 = primaryTx?.accountLast4,
                             isEventAllocation = true,
                             eventName = event.group.groupName,
-                            eventLinkId = event.group.transactionLinkId
+                            eventLinkId = event.group.transactionLinkId,
+                            month = event.finalMonth
                         )
                     )
                 }
@@ -547,6 +753,11 @@ private fun updateSelectedMonth(
                 .forEach { tx ->
                     val unallocated = getUnallocatedAmount(tx, latestAllocations)
                     if (unallocated > 0.0) {
+                        val txMonth = Instant.ofEpochMilli(tx.dateTimestamp)
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                            .let { YearMonth.of(it.year, it.month) }
+
                         result.add(
                             CategoryDrillDownItem(
                                 transactionId = tx.id,
@@ -556,7 +767,8 @@ private fun updateSelectedMonth(
                                 amount = unallocated,
                                 isExpense = false,
                                 accountLast4 = tx.accountLast4,
-                                isEventAllocation = false
+                                isEventAllocation = false,
+                                month = txMonth
                             )
                         )
                     }
@@ -570,18 +782,22 @@ private fun updateSelectedMonth(
                     event.netCost < 0.0
                 ) {
                     val primaryTx = event.eventTransactions.firstOrNull()
+                    val evDate = primaryTx?.dateTimestamp
+                        ?: event.finalMonth.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
                     result.add(
                         CategoryDrillDownItem(
                             transactionId = primaryTx?.id ?: 0L,
                             description = event.group.groupName + " (Surplus)",
                             category = event.group.category,
-                            dateTimestamp = primaryTx?.dateTimestamp ?: System.currentTimeMillis(),
+                            dateTimestamp = evDate,
                             amount = kotlin.math.abs(event.netCost),
                             isExpense = false,
                             accountLast4 = primaryTx?.accountLast4,
                             isEventAllocation = true,
                             eventName = event.group.groupName,
-                            eventLinkId = event.group.transactionLinkId
+                            eventLinkId = event.group.transactionLinkId,
+                            month = event.finalMonth
                         )
                     )
                 }
@@ -609,23 +825,27 @@ private fun updateSelectedMonth(
     // ------------------------------------------------------------------------
 
 private fun observeReportData() {
-
     viewModelScope.launch(Dispatchers.IO) {
-
         combine(
             transactionRepository.getAllTransactions(),
             transactionLinkGroupRepository.getAllGroups(),
             financialEventAllocationRepository.observeAllAllocations()
         ) { transactions, groups, allocations ->
-
             ReportSourceData(
                 transactions = transactions,
                 groups = groups,
                 allocations = allocations
             )
-
-        }.collect { sourceData ->
-
+        }
+        .catch { exception ->
+            val appError = SafeErrorHandler.handle("ReportsViewModel", exception, "Observe Report Data")
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                error = appError,
+                errorMessage = AppErrorMessageMapper.getUserMessage(appError)
+            )
+        }
+        .collect { sourceData ->
             latestTransactions =
                 sourceData.transactions
 
@@ -635,13 +855,16 @@ private fun observeReportData() {
             latestAllocations =
                 sourceData.allocations
 
+            val hasSavedMonth = savedStateHandle.contains(KEY_SELECTED_MONTH)
             val currentSelected = _uiState.value.selectedMonth
-            if (currentSelected == YearMonth.now() &&
+            if (!hasSavedMonth &&
+                currentSelected == YearMonth.now() &&
                 latestTransactions.isNotEmpty() &&
                 latestTransactions.none { transactionYearMonth(it.dateTimestamp) == currentSelected }
             ) {
                 val latestMonth = latestTransactions.maxOfOrNull { it.dateTimestamp }?.let { transactionYearMonth(it) }
                 if (latestMonth != null) {
+                    savedStateHandle[KEY_SELECTED_MONTH] = latestMonth.toString()
                     _uiState.value = _uiState.value.copy(selectedMonth = latestMonth)
                 }
             }
@@ -828,14 +1051,15 @@ val financialEvents =
                         comparisonSummary
                 )
 
+        } catch (c: CancellationException) {
+            throw c
         } catch (exception: Exception) {
-
+            val appError = SafeErrorHandler.handle("ReportsViewModel", exception, "Generate Report")
             _uiState.value =
                 _uiState.value.copy(
                     isLoading = false,
-                    errorMessage =
-                        exception.message
-                            ?: "Unable to prepare report"
+                    error = appError,
+                    errorMessage = AppErrorMessageMapper.getUserMessage(appError)
                 )
         }
     }
@@ -1547,6 +1771,13 @@ val isFinalMonth =
                             event.allocationMap[transaction.id] ?: 0.0
                         }
 
+                val statusSummary = FinancialEventStatusCalculator.calculate(
+                    totalExpense = event.totalExpense,
+                    totalReimbursement = event.totalReimbursement,
+                    expectedReimbursement = event.group.expectedReimbursement,
+                    isManuallySettled = event.group.isManuallySettled
+                )
+
                 ReportsFinancialEvent(
                     transactionLinkId = event.group.transactionLinkId,
                     groupName = event.group.groupName,
@@ -1557,7 +1788,10 @@ val isFinalMonth =
                     totalEventExpense = event.totalExpense,
                     totalEventReimbursement = event.totalReimbursement,
                     isFinalMonth = isFinalMonth,
-                    coveredMonths = event.coveredMonths
+                    coveredMonths = event.coveredMonths,
+                    statusSummary = statusSummary,
+                    isManuallySettled = event.group.isManuallySettled,
+                    expectedReimbursement = event.group.expectedReimbursement
                 )
             }
             .filter {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.varsel.expensetracker.category.CategoryIconCatalog
@@ -26,6 +27,9 @@ import com.varsel.expensetracker.ui.theme.VarselExpenseTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import android.content.Intent
+import com.varsel.expensetracker.util.notification.NotificationHelper
+import com.varsel.expensetracker.util.notification.NotificationReminderManager
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -43,10 +47,24 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var biometricAuthManager: BiometricAuthManager
 
+    @Inject
+    lateinit var notificationReminderManager: NotificationReminderManager
+
     private var currentTimeout = com.varsel.expensetracker.data.preference.BiometricTimeout.OFF
+    private var pendingNavigationRoute by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Initialize Notification Channels and Schedule Daily Alarms
+        NotificationHelper.createNotificationChannels(this)
+        notificationReminderManager.scheduleDailyAlarm()
+        notificationReminderManager.checkAndTriggerReminders()
+
+        // Capture incoming notification routing if any
+        intent?.getStringExtra(NotificationHelper.EXTRA_NAVIGATE_TO)?.let {
+            pendingNavigationRoute = it
+        }
 
         // Read fast synchronous preference on launch
         currentTimeout = generalPreferencesRepository.getBiometricTimeoutSync()
@@ -102,6 +120,15 @@ class MainActivity : FragmentActivity() {
                 amoledDark = appearanceConfig.amoledDark
             ) {
                 val navController = rememberNavController()
+
+                // Automatic navigation when launched or resumed from a notification
+                LaunchedEffect(pendingNavigationRoute) {
+                    val route = pendingNavigationRoute
+                    if (!route.isNullOrBlank()) {
+                        pendingNavigationRoute = null
+                        navController.navigate(route)
+                    }
+                }
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = backStackEntry?.destination?.route
 
@@ -126,16 +153,12 @@ class MainActivity : FragmentActivity() {
                         showNavLabels = generalConfig.showNavLabels,
                         isFloatingNavBar = generalConfig.floatingNavBar,
                         onDestinationSelected = { destination ->
-                            if (destination.route == AppDestination.Home.route) {
-                                navController.popBackStack(AppDestination.Home.route, inclusive = false)
-                            } else {
-                                navController.navigate(destination.route) {
-                                    popUpTo(AppDestination.Home.route) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
+                            navController.navigate(destination.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
                                 }
+                                launchSingleTop = true
+                                restoreState = true
                             }
                         }
                     ) { padding ->
@@ -163,9 +186,18 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(NotificationHelper.EXTRA_NAVIGATE_TO)?.let {
+            pendingNavigationRoute = it
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         biometricAuthManager.checkLockOnResume(currentTimeout)
+        notificationReminderManager.checkAndTriggerReminders()
     }
 
     override fun onPause() {

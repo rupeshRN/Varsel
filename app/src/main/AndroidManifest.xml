@@ -7,6 +7,8 @@
         We intentionally DO NOT declare <uses-permission android:name="android.permission.INTERNET" />.
         This guarantees that no financial data, statement content, or OCR text can leave the device.
     -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".ExpenseTrackerApp"
@@ -20,6 +22,16 @@
         android:theme="@style/Theme.VarselExpenseTracker"
         tools:targetApi="31">
 
+        <!-- Notification Alarm Receiver for Daily Reminders -->
+        <receiver
+            android:name=".util.notification.NotificationAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.varsel.expensetracker.ACTION_CHECK_NOTIFICATIONS" />
+            </intent-filter>
+        </receiver>
+
         <!-- Main Single-Activity Jetpack Compose Container -->
         <activity
             android:name=".MainActivity"
@@ -32,10 +44,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-<!-- Crash Activity -->
+        <!-- FileProvider for Sharing Exported CSV, PDF and Backup files -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Crash Activity -->
         <activity
-    android:name=".CrashActivity"
-    android:exported="false" />
+            android:name=".CrashActivity"
+            android:exported="false" />
 
     </application>
 

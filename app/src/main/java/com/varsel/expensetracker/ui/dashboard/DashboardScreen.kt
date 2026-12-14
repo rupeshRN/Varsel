@@ -23,12 +23,20 @@ import com.varsel.expensetracker.ui.components.AppIconLoadingView
 import com.varsel.expensetracker.ui.dashboard.components.BalanceCard
 import com.varsel.expensetracker.ui.dashboard.components.DashboardLoanWidget
 import com.varsel.expensetracker.ui.dashboard.components.DashboardRecentSection
+import com.varsel.expensetracker.ui.dashboard.components.DashboardRecurringWidget
+import com.varsel.expensetracker.ui.dashboard.components.DataQualityPill
 import com.varsel.expensetracker.ui.dashboard.components.GreetingHeader
 import com.varsel.expensetracker.ui.dashboard.components.InsightsCard
 import com.varsel.expensetracker.ui.dashboard.components.QuickActionBar
 import com.varsel.expensetracker.ui.model.TransactionUiModel
 import com.varsel.expensetracker.ui.transaction.components.AddTransactionBottomSheet
 import com.varsel.expensetracker.ui.transaction.components.ManualEntryMode
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import com.varsel.expensetracker.ui.components.AppErrorBanner
+import com.varsel.expensetracker.ui.components.InlineErrorView
+import com.varsel.expensetracker.util.AppErrorMessageMapper
+import kotlinx.coroutines.flow.collectLatest
 
 private sealed class FeatureDialogState {
     object None : FeatureDialogState()
@@ -49,12 +57,32 @@ fun DashboardScreen(
     onNavigateToTransactionDetail: (Long) -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
     onNavigateToLoans: () -> Unit = {},
-    onNavigateToBudgets: () -> Unit = {}
+    onNavigateToBudgets: () -> Unit = {},
+    onNavigateToRecurring: () -> Unit = {},
+    onNavigateToDataQuality: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val qualitySummary by viewModel.qualitySummary.collectAsStateWithLifecycle()
     val activeSections by viewModel.activeHomeSections.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val availableAccounts by viewModel.availableAccounts.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.errorEvents.collectLatest { event ->
+            val message = AppErrorMessageMapper.getUserMessage(event.error)
+            val action = AppErrorMessageMapper.getActionSuggestion(event.error)
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = if (event.retryAction != null) (action ?: "Retry") else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                event.retryAction?.invoke()
+            }
+        }
+    }
 
     var featureDialog by remember { mutableStateOf<FeatureDialogState>(FeatureDialogState.None) }
     var showAddTransactionSheet by remember { mutableStateOf(false) }
@@ -64,6 +92,16 @@ fun DashboardScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         uri?.let { selectedUri ->
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    selectedUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Some document providers do not support persistable permissions.
+                // Continue with the temporary URI permission.
+            }
+
             onNavigateToImportWithUri(selectedUri)
         }
     }
@@ -76,6 +114,13 @@ fun DashboardScreen(
                 title = "Varsel",
                 subtitle = "Securing your offline ledger..."
             )
+        } else if (uiState.error != null && uiState.balanceSummary.accounts.isEmpty() && uiState.recentTransactions.isEmpty()) {
+            InlineErrorView(
+                error = uiState.error!!,
+                title = "Unable to load dashboard",
+                onRetry = { viewModel.retryLoadDashboard() },
+                modifier = Modifier.align(Alignment.Center)
+            )
         } else {
             LazyColumn(
                 modifier = Modifier
@@ -84,13 +129,30 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
             ) {
+                if (uiState.error != null) {
+                    item(key = "dashboard_error_banner") {
+                        AppErrorBanner(
+                            error = uiState.error,
+                            onDismiss = { viewModel.dismissError() },
+                            onRetry = { viewModel.retryLoadDashboard() }
+                        )
+                    }
+                }
+
                 activeSections.forEach { sectionId ->
                     when (sectionId) {
                         HomeSection.BANNER.id -> {
                             item(key = "greeting") {
-                                GreetingHeader(
-                                    onSettingsClick = onNavigateToSettings
-                                )
+                                Column {
+                                    GreetingHeader(
+                                        onSettingsClick = onNavigateToSettings
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    DataQualityPill(
+                                        summary = qualitySummary,
+                                        onClick = onNavigateToDataQuality
+                                    )
+                                }
                             }
                         }
 
@@ -165,6 +227,15 @@ fun DashboardScreen(
                                     currentSelection = uiState.homeBudgetsSelection,
                                     onSelectBudgets = { viewModel.setHomeBudgetsSelection(it) },
                                     onNavigateToBudgets = onNavigateToBudgets
+                                )
+                            }
+                        }
+
+                        HomeSection.RECURRING.id -> {
+                            item(key = "recurring_widget") {
+                                DashboardRecurringWidget(
+                                    recurringItems = uiState.recurringItems,
+                                    onNavigateToRecurring = onNavigateToRecurring
                                 )
                             }
                         }
@@ -272,5 +343,12 @@ fun DashboardScreen(
                 }
             )
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 16.dp)
+        )
     }
 }

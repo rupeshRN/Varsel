@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.varsel.expensetracker.domain.model.FinancialEventStatusFilter
 import com.varsel.expensetracker.ui.reports.components.CategoryComparisonView
 import com.varsel.expensetracker.ui.reports.components.CategoryDrillDownBottomSheet
 import com.varsel.expensetracker.ui.reports.components.ExpenseCategoryChart
@@ -37,6 +38,8 @@ import com.varsel.expensetracker.ui.reports.components.ReportsTabSelector
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.varsel.expensetracker.ui.components.InlineErrorView
+import com.varsel.expensetracker.util.AppError
 import kotlinx.coroutines.launch
 
 /**
@@ -59,6 +62,7 @@ import kotlinx.coroutines.launch
 fun ReportsScreen(
     viewModel: ReportsViewModel = hiltViewModel(),
     onBackClick: () -> Unit = {},
+    onExportClick: () -> Unit = {},
     onTransactionClick: (Long) -> Unit = {},
     onFinancialEventClick: (String) -> Unit
 ) {
@@ -83,6 +87,7 @@ fun ReportsScreen(
     ReportsScreenContent(
         uiState = uiState,
         onBackClick = onBackClick,
+        onExportClick = onExportClick,
 
         onPreviousMonth =
             viewModel::previousMonth,
@@ -104,11 +109,7 @@ fun ReportsScreen(
             viewModel::selectComparisonFlow,
 
         onComparisonCategoryClick = { category ->
-            if (uiState.comparisonFlow == ReportsFlow.EXPENSES) {
-                viewModel.selectExpenseCategory(category)
-            } else {
-                viewModel.selectIncomeCategory(category)
-            }
+            viewModel.openComparisonCategoryDrillDown(category)
         },
 
         onFlowSelected =
@@ -131,7 +132,13 @@ fun ReportsScreen(
         },
 
         onFinancialEventClick =
-            onFinancialEventClick
+            onFinancialEventClick,
+
+        onEventStatusFilterSelected =
+            viewModel::selectEventStatusFilter,
+
+        onRetry =
+            viewModel::retry
     )
 
     if (filterSheetVisible) {
@@ -190,6 +197,7 @@ fun ReportsScreen(
                 }
             },
             onSearchQueryChange = viewModel::updateDrillDownSearch,
+            onSelectMonthFilter = viewModel::selectDrillDownMonthFilter,
             onTransactionClick = onTransactionClick,
             onFinancialEventClick = onFinancialEventClick
         )
@@ -200,6 +208,7 @@ fun ReportsScreen(
 private fun ReportsScreenContent(
     uiState: ReportsUiState,
     onBackClick: () -> Unit,
+    onExportClick: () -> Unit = {},
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onFilterClick: () -> Unit,
@@ -210,7 +219,9 @@ private fun ReportsScreenContent(
     onFlowSelected: (ReportsFlow) -> Unit,
     onExpenseCategorySelected: (String?) -> Unit,
     onIncomeCategorySelected: (String?) -> Unit,
-    onFinancialEventClick: (String) -> Unit
+    onFinancialEventClick: (String) -> Unit,
+    onEventStatusFilterSelected: (FinancialEventStatusFilter) -> Unit,
+    onRetry: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier.fillMaxSize()
@@ -228,16 +239,14 @@ private fun ReportsScreenContent(
                 )
             }
 
-            uiState.errorMessage != null -> {
+            uiState.error != null || uiState.errorMessage != null -> {
 
-                Text(
-                    text =
-                        uiState.errorMessage,
-
-                    modifier =
-                        Modifier.align(
-                            Alignment.Center
-                        )
+                InlineErrorView(
+                    error = uiState.error ?: AppError.Unknown(uiState.errorMessage ?: "Unable to prepare report"),
+                    onRetry = onRetry,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp)
                 )
             }
 
@@ -261,6 +270,7 @@ private fun ReportsScreenContent(
                         onNextPeriod = onNextMonth,
                         onFilterClick = onFilterClick,
                         onBackClick = onBackClick,
+                        onExportClick = onExportClick,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
                     )
 
@@ -347,6 +357,8 @@ private fun ReportsScreenContent(
 
                                 FinancialEventsCard(
                                     financialEvents = uiState.financialEvents,
+                                    selectedStatusFilter = uiState.selectedEventStatusFilter,
+                                    onStatusFilterSelected = onEventStatusFilterSelected,
                                     onFinancialEventClick = onFinancialEventClick
                                 )
                             }

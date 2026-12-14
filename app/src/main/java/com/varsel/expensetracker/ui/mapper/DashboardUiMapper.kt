@@ -36,26 +36,15 @@ class DashboardUiMapper @Inject constructor(
 
         val currentMonth =
             now.get(Calendar.MONTH)
+// Always use the actual current calendar month.
+// Do not fall back to the latest transaction month.
+//
+// Example:
+// Current date: September 2026
+// This Month = September 1–September 30, 2026
 
-        val currentMonthStart =
-            calendarAtStartOfMonth(
-                currentYear,
-                currentMonth
-            )
-
-        val hasCurrentMonthData = transactions.any { it.dateTimestamp >= currentMonthStart }
-        val anchorYear: Int
-        val anchorMonth: Int
-
-        if (hasCurrentMonthData || transactions.isEmpty()) {
-            anchorYear = currentYear
-            anchorMonth = currentMonth
-        } else {
-            val latestTime = transactions.maxOf { it.dateTimestamp }
-            val cal = Calendar.getInstance().apply { timeInMillis = latestTime }
-            anchorYear = cal.get(Calendar.YEAR)
-            anchorMonth = cal.get(Calendar.MONTH)
-        }
+val anchorYear = currentYear
+val anchorMonth = currentMonth
 
         val activeMonthStart = calendarAtStartOfMonth(anchorYear, anchorMonth)
         val nextMonthStart = calendarAtStartOfMonth(
@@ -270,14 +259,35 @@ class DashboardUiMapper @Inject constructor(
                 ),
 
             recentTransactions =
-                transactions
-                    .sortedByDescending {
-                        it.dateTimestamp
+                run {
+                    val accountBankMap = mutableMapOf<String, String>()
+                    transactions.forEach { tx ->
+                        val bank = tx.bankName?.takeIf {
+                            it.isNotBlank() &&
+                                !it.equals("Bank Account", ignoreCase = true) &&
+                                !it.equals("Bank Statement", ignoreCase = true)
+                        }
+                        if (bank != null) {
+                            tx.accountId?.takeIf { it.isNotBlank() }?.let { accountBankMap[it] = bank }
+                            tx.accountLast4?.takeIf { it.isNotBlank() }?.let { accountBankMap[it] = bank }
+                        }
                     }
-                    .take(10)
-                    .map {
-                        transactionUiMapper.map(it)
-                    },
+                    snapshots.forEach { snap ->
+                        val bank = snap.bankName?.takeIf { it.isNotBlank() && it != "Bank Statement" }
+                        if (bank != null) {
+                            snap.accountId?.takeIf { it.isNotBlank() }?.let { accountBankMap[it] = bank }
+                            snap.accountLast4?.takeIf { it.isNotBlank() }?.let { accountBankMap[it] = bank }
+                        }
+                    }
+                    transactions
+                        .sortedByDescending {
+                            it.dateTimestamp
+                        }
+                        .take(10)
+                        .map {
+                            transactionUiMapper.map(it, accountBankMap)
+                        }
+                },
 
             insights = insights,
 
@@ -509,6 +519,9 @@ private fun calculateEffectiveExpense(
 
             result.add(
                 AccountBalanceUiModel(
+
+                    accountId =
+    accountId,
                     bankName =
                         bankName,
 
@@ -558,6 +571,9 @@ private fun calculateEffectiveExpense(
 
             result.add(
                 AccountBalanceUiModel(
+
+                    accountId =
+            null,
                     bankName =
                         if (legacyBankName != "Bank Account") legacyBankName else "Other",
 
