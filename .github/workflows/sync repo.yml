@@ -22,7 +22,7 @@ jobs:
       - name: Clone source repo outside workspace
         run: |
           # Clone securely into the runner's official temp directory (completely outside workspace)
-          git clone https://x-access-token:${{ secrets.SYNC_PAT }}@github.com/rupeshRN/aivarsel.git "$RUNNER_TEMP/source-repo"
+          git clone https://x-access-token:${{ secrets.SYNC_PAT }}@github.com/rupeshRN/Aistudio-Varsel.git "$RUNNER_TEMP/source-repo"
 
       - name: Sync exact files from source repo
         run: |
