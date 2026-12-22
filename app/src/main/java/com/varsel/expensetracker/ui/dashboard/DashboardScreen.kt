@@ -147,16 +147,11 @@ fun DashboardScreen(
                                     GreetingHeader(
                                         onSettingsClick = onNavigateToSettings
                                     )
-                                    val showQualityBanner = qualitySummary?.let {
-                                        it.healthScore < 100 || it.hasIssues
-                                    } ?: false
-                                    if (showQualityBanner) {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        DataQualityPill(
-                                            summary = qualitySummary,
-                                            onClick = onNavigateToDataQuality
-                                        )
-                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    DataQualityPill(
+                                        summary = qualitySummary,
+                                        onClick = onNavigateToDataQuality
+                                    )
                                 }
                             }
                         }

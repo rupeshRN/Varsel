@@ -26,7 +26,6 @@ import com.varsel.expensetracker.ui.reports.components.CategoryComparisonView
 import com.varsel.expensetracker.ui.reports.components.CategoryDrillDownBottomSheet
 import com.varsel.expensetracker.ui.reports.components.ExpenseCategoryChart
 import com.varsel.expensetracker.ui.reports.components.ExpenseCategoryList
-import com.varsel.expensetracker.ui.reports.components.ExpenseCategorySelectionSummary
 import com.varsel.expensetracker.ui.reports.components.FinancialEventsCard
 import com.varsel.expensetracker.ui.reports.components.IncomeCategoryChart
 import com.varsel.expensetracker.ui.reports.components.IncomeCategoryList
@@ -96,9 +95,6 @@ fun ReportsScreen(
         onNextMonth =
             viewModel::nextMonth,
 
-        onSelectMonth =
-            viewModel::selectMonth,
-
         onFilterClick = {
             filterSheetVisible = true
         },
@@ -125,25 +121,6 @@ fun ReportsScreen(
             } else {
                 viewModel.selectExpenseCategory(it)
             }
-        },
-
-        onToggleExpenseSelectionMode =
-            viewModel::toggleExpenseSelectionMode,
-
-        onExpenseCategoryLongPress =
-            viewModel::enterExpenseSelectionModeWith,
-
-        onRemoveSelectedExpenseCategory =
-            viewModel::toggleExpenseCategorySelection,
-
-        onSelectAllExpenseCategories =
-            viewModel::selectAllExpenseCategories,
-
-        onClearExpenseCategorySelection =
-            viewModel::clearExpenseCategorySelection,
-
-        onInspectExpenseCategory = { category ->
-            viewModel.openCategoryDrillDown(category, ReportsFlow.EXPENSES)
         },
 
         onIncomeCategorySelected = {
@@ -234,7 +211,6 @@ private fun ReportsScreenContent(
     onExportClick: () -> Unit = {},
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    onSelectMonth: (java.time.YearMonth) -> Unit,
     onFilterClick: () -> Unit,
     onTabSelected: (ReportsTab) -> Unit,
     onComparisonWindowSelected: (ComparisonWindow) -> Unit,
@@ -242,12 +218,6 @@ private fun ReportsScreenContent(
     onComparisonCategoryClick: (String) -> Unit,
     onFlowSelected: (ReportsFlow) -> Unit,
     onExpenseCategorySelected: (String?) -> Unit,
-    onToggleExpenseSelectionMode: () -> Unit,
-    onExpenseCategoryLongPress: (String) -> Unit,
-    onRemoveSelectedExpenseCategory: (String) -> Unit,
-    onSelectAllExpenseCategories: () -> Unit,
-    onClearExpenseCategorySelection: () -> Unit,
-    onInspectExpenseCategory: (String) -> Unit,
     onIncomeCategorySelected: (String?) -> Unit,
     onFinancialEventClick: (String) -> Unit,
     onEventStatusFilterSelected: (FinancialEventStatusFilter) -> Unit,
@@ -298,9 +268,6 @@ private fun ReportsScreenContent(
                         onComparisonWindowSelected = onComparisonWindowSelected,
                         onPreviousPeriod = onPreviousMonth,
                         onNextPeriod = onNextMonth,
-                        selectedMonth = uiState.selectedMonth,
-                        disableFutureMonths = uiState.periodFilter == PeriodFilter.YEAR_TO_DATE,
-                        onSelectMonth = onSelectMonth,
                         onFilterClick = onFilterClick,
                         onBackClick = onBackClick,
                         onExportClick = onExportClick,
@@ -357,29 +324,13 @@ private fun ReportsScreenContent(
                                                 ExpenseCategoryChart(
                                                     categories = uiState.expenseCategories,
                                                     selectedCategory = uiState.selectedExpenseCategory,
-                                                    selectedCategories = uiState.selectedExpenseCategories,
-                                                    isSelectionMode = uiState.isExpenseSelectionMode,
-                                                    onCategoryClick = onExpenseCategorySelected,
-                                                    onClearSelection = onClearExpenseCategorySelection
-                                                )
-
-                                                ExpenseCategorySelectionSummary(
-                                                    isVisible = uiState.isExpenseSelectionMode,
-                                                    selectedCategories = uiState.selectedExpenseCategories,
-                                                    totalCategoriesCount = uiState.expenseCategories.count { it.totalAmount > 0.0 },
-                                                    onRemoveCategory = onRemoveSelectedExpenseCategory,
-                                                    onSelectAll = onSelectAllExpenseCategories,
-                                                    onClearAll = onClearExpenseCategorySelection
+                                                    onCategoryClick = onExpenseCategorySelected
                                                 )
 
                                                 ExpenseCategoryList(
                                                     categories = uiState.expenseCategories,
                                                     selectedCategory = uiState.selectedExpenseCategory,
-                                                    selectedCategories = uiState.selectedExpenseCategories,
-                                                    isSelectionMode = uiState.isExpenseSelectionMode,
-                                                    onToggleSelectionMode = onToggleExpenseSelectionMode,
-                                                    onCategorySelected = onExpenseCategorySelected,
-                                                    onCategoryLongPress = onExpenseCategoryLongPress
+                                                    onCategorySelected = onExpenseCategorySelected
                                                 )
                                             }
                                         }
