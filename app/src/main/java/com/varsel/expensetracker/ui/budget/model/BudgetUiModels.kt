@@ -10,6 +10,28 @@ data class DailySpendingPoint(
     val amount: Double
 )
 
+data class GoalContributionUiModel(
+    val allocationId: Long,
+    val goalId: Long,
+    val transaction: Transaction,
+    val allocatedAmount: Double,
+    val createdAt: Long
+) {
+    val transactionAmount: Double get() = kotlin.math.abs(transaction.amount)
+    val isPartial: Boolean get() = allocatedAmount + 0.01 < transactionAmount
+}
+
+data class GoalTransactionAllocationSummary(
+    val totalTransactionAmount: Double,
+    val allocatedOnThisTransaction: Double,
+    val allocatedOnPairedTransferLeg: Double,
+    val pairedTransferTransaction: Transaction?,
+    val remainingAvailable: Double
+) {
+    val hasPairedTransferAllocations: Boolean
+        get() = pairedTransferTransaction != null && allocatedOnPairedTransferLeg > 0.0
+}
+
 data class BudgetUiModel(
     val budget: BudgetEntity,
     val amountSpent: Double,
@@ -32,7 +54,31 @@ data class BudgetUiModel(
     val categoryColorHex: String,
     val transactions: List<Transaction>,
     val dailySpending: List<DailySpendingPoint>,
-    val targetDailyAllowance: Double
+    val targetDailyAllowance: Double,
+    val keywords: List<String> = emptyList(),
+    val isTargeted: Boolean = false,
+    val isGoal: Boolean = false,
+    val isCumulativeGoal: Boolean = false,
+    val targetDateFormatted: String? = null,
+    val goalContributions: List<GoalContributionUiModel> = emptyList()
+)
+
+data class BudgetGroupUiModel(
+    val parent: BudgetUiModel,
+    val nestedTargets: List<BudgetUiModel> = emptyList()
+)
+
+data class BudgetMatchPreview(
+    val matchCount: Int,
+    val totalAmount: Double
+)
+
+data class BudgetAdjustmentPlan(
+    val effectiveAmount: Double,
+    val parentToRaise: BudgetEntity? = null,
+    val raisedParentAmount: Double? = null,
+    val warningMessage: String? = null,
+    val confirmationMessage: String? = null
 )
 
 data class BudgetTrendPoint(
@@ -59,5 +105,8 @@ data class BudgetHistoryUiModel(
     val pastPeriods: List<BudgetPastPeriodUiModel>,
     val trendPoints: List<BudgetTrendPoint>,
     val categoryIcon: ImageVector,
-    val categoryColorHex: String
+    val categoryColorHex: String,
+    val keywords: List<String> = emptyList(),
+    val isTargeted: Boolean = false,
+    val isGoal: Boolean = false
 )

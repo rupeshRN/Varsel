@@ -3,16 +3,23 @@ package com.varsel.expensetracker.ui.reports
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.varsel.expensetracker.data.local.dao.CategoryDao
+import com.varsel.expensetracker.data.local.entity.CategoryEntity
+import com.varsel.expensetracker.data.local.entity.FinancialEventAllocationEntity
+import com.varsel.expensetracker.data.repository.FinancialEventAllocationRepository
+import com.varsel.expensetracker.domain.engine.BudgetRuleCalculator
+import com.varsel.expensetracker.domain.engine.CategoryExpenseInput
 import com.varsel.expensetracker.domain.engine.FinancialEventStatusCalculator
+import com.varsel.expensetracker.domain.engine.InsightsSummary
+import com.varsel.expensetracker.domain.engine.MonthlySplitTrendPoint
 import com.varsel.expensetracker.domain.model.FinancialEventStatusFilter
+import com.varsel.expensetracker.domain.model.SpendingBucket
 import com.varsel.expensetracker.domain.model.Transaction
 import com.varsel.expensetracker.domain.model.TransactionLinkGroup
 import com.varsel.expensetracker.domain.model.TransactionRole
 import com.varsel.expensetracker.domain.model.TransactionType
 import com.varsel.expensetracker.domain.repository.TransactionLinkGroupRepository
 import com.varsel.expensetracker.domain.repository.TransactionRepository
-import com.varsel.expensetracker.data.repository.FinancialEventAllocationRepository
-import com.varsel.expensetracker.data.local.entity.FinancialEventAllocationEntity
 import com.varsel.expensetracker.util.AppError
 import com.varsel.expensetracker.util.AppErrorMessageMapper
 import com.varsel.expensetracker.util.SafeErrorHandler
@@ -87,7 +94,8 @@ class ReportsViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val transactionRepository: TransactionRepository,
     private val transactionLinkGroupRepository: TransactionLinkGroupRepository,
-    private val financialEventAllocationRepository: FinancialEventAllocationRepository
+    private val financialEventAllocationRepository: FinancialEventAllocationRepository,
+    private val categoryDao: CategoryDao
 ) : ViewModel() {
 
     companion object {
@@ -101,7 +109,9 @@ class ReportsViewModel @Inject constructor(
         const val KEY_SELECTED_FLOW = "reports_selected_flow"
         const val KEY_COMPARISON_WINDOW = "reports_comparison_window"
         const val KEY_COMPARISON_FLOW = "reports_comparison_flow"
+        const val KEY_COMPARISON_MODE = "reports_comparison_mode"
         const val KEY_EVENT_STATUS_FILTER = "reports_event_status_filter"
+        const val KEY_INSIGHTS_TREND_WINDOW = "reports_insights_trend_window"
     }
 
     private val initialPeriodFilter: PeriodFilter =
@@ -165,10 +175,20 @@ class ReportsViewModel @Inject constructor(
             runCatching { ReportsFlow.valueOf(name) }.getOrNull()
         } ?: ReportsFlow.EXPENSES
 
+    private val initialComparisonMode: ComparisonMode =
+        savedStateHandle.get<String>(KEY_COMPARISON_MODE)?.let { name ->
+            runCatching { ComparisonMode.valueOf(name) }.getOrNull()
+        } ?: ComparisonMode.fromReportsFlow(initialComparisonFlow)
+
     private val initialEventStatusFilter: FinancialEventStatusFilter =
         savedStateHandle.get<String>(KEY_EVENT_STATUS_FILTER)?.let { name ->
             runCatching { FinancialEventStatusFilter.valueOf(name) }.getOrNull()
         } ?: FinancialEventStatusFilter.ALL
+
+    private val initialInsightsTrendWindow: ComparisonWindow =
+        savedStateHandle.get<String>(KEY_INSIGHTS_TREND_WINDOW)?.let { name ->
+            runCatching { ComparisonWindow.valueOf(name) }.getOrNull()
+        } ?: ComparisonWindow.THREE_MONTHS
 
     private val _uiState = MutableStateFlow(
         ReportsUiState(
@@ -183,7 +203,9 @@ class ReportsViewModel @Inject constructor(
             selectedFlow = initialSelectedFlow,
             comparisonWindow = initialComparisonWindow,
             comparisonFlow = initialComparisonFlow,
-            selectedEventStatusFilter = initialEventStatusFilter
+            comparisonMode = initialComparisonMode,
+            selectedEventStatusFilter = initialEventStatusFilter,
+            insightsTrendWindow = initialInsightsTrendWindow
         )
     )
 
@@ -202,6 +224,9 @@ class ReportsViewModel @Inject constructor(
     private var latestAllocations:
     List<FinancialEventAllocationEntity> =
     emptyList()
+
+    private var latestCategories: List<CategoryEntity> =
+        emptyList()
 
     init {
         observeReportData()
@@ -231,12 +256,123 @@ class ReportsViewModel @Inject constructor(
     }
 
     fun selectComparisonFlow(flow: ReportsFlow) {
+        val mode = ComparisonMode.fromReportsFlow(flow)
         savedStateHandle[KEY_COMPARISON_FLOW] = flow.name
+        savedStateHandle[KEY_COMPARISON_MODE] = mode.name
         _uiState.value = _uiState.value.copy(
             comparisonFlow = flow,
+            comparisonMode = mode,
             isLoading = true
         )
         rebuildReport()
+    }
+
+    fun selectComparisonMode(mode: ComparisonMode) {
+        savedStateHandle[KEY_COMPARISON_MODE] = mode.name
+        val syncedFlow = if (mode == ComparisonMode.NET) {
+            _uiState.value.comparisonFlow
+        } else {
+            mode.toReportsFlowOrDefault().also { savedStateHandle[KEY_COMPARISON_FLOW] = it.name }
+        }
+        _uiState.value = _uiState.value.copy(
+            comparisonMode = mode,
+            comparisonFlow = syncedFlow,
+            isLoading = true
+        )
+        rebuildReport()
+    }
+
+    fun selectComparisonSort(sort: ComparisonSortOption) {
+        _uiState.value = _uiState.value.copy(comparisonSort = sort)
+    }
+
+    fun selectComparisonFilter(filter: ComparisonFilterOption) {
+        _uiState.value = _uiState.value.copy(comparisonFilter = filter)
+    }
+
+    fun selectInsightsTrendWindow(window: ComparisonWindow) {
+        savedStateHandle[KEY_INSIGHTS_TREND_WINDOW] = window.name
+        _uiState.value = _uiState.value.copy(insightsTrendWindow = window)
+        rebuildReport()
+    }
+
+    fun reassignCategoryBucket(
+        categoryName: String,
+        targetBucket: SpendingBucket
+    ) {
+        val trimmed = categoryName.trim()
+        if (trimmed.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val existing = categoryDao.getCategoryByName(trimmed)
+                    ?: latestCategories.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }
+
+                if (existing != null) {
+                    val previousBucket = existing.spendingBucket
+                    categoryDao.updateCategory(existing.copy(spendingBucket = targetBucket.name))
+                    _uiState.value = _uiState.value.copy(
+                        insightsFeedback = InsightsFeedback(
+                            message = "Moved \"$trimmed\" to ${targetBucket.label}",
+                            categoryName = existing.name,
+                            previousExplicitBucket = previousBucket
+                        )
+                    )
+                } else {
+                    val newId = categoryDao.insertCategory(
+                        CategoryEntity(
+                            name = trimmed,
+                            colorHex = "#607D8B",
+                            iconName = "ic_category",
+                            type = "EXPENSE",
+                            spendingBucket = targetBucket.name
+                        )
+                    )
+                    _uiState.value = _uiState.value.copy(
+                        insightsFeedback = InsightsFeedback(
+                            message = "Moved \"$trimmed\" to ${targetBucket.label}",
+                            categoryName = trimmed,
+                            previousExplicitBucket = null,
+                            createdCategoryId = newId.takeIf { it > 0L }
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                SafeErrorHandler.handle("ReportsViewModel", e, "Reassign Category Bucket")
+                _uiState.value = _uiState.value.copy(
+                    insightsFeedback = InsightsFeedback(
+                        message = "Couldn't update \"$trimmed\""
+                    )
+                )
+            }
+        }
+    }
+
+    fun undoInsightsFeedback(feedback: InsightsFeedback) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val createdId = feedback.createdCategoryId
+                val name = feedback.categoryName
+                if (createdId != null && name != null) {
+                    val created = categoryDao.getCategoryByName(name)
+                    if (created != null && created.id == createdId) {
+                        categoryDao.deleteCategory(created)
+                    }
+                } else if (name != null) {
+                    val existing = categoryDao.getCategoryByName(name)
+                    if (existing != null) {
+                        categoryDao.updateCategory(existing.copy(spendingBucket = feedback.previousExplicitBucket))
+                    }
+                }
+            } catch (e: Exception) {
+                SafeErrorHandler.handle("ReportsViewModel", e, "Undo Category Bucket Change")
+            } finally {
+                _uiState.value = _uiState.value.copy(insightsFeedback = null)
+            }
+        }
+    }
+
+    fun consumeInsightsFeedback() {
+        _uiState.value = _uiState.value.copy(insightsFeedback = null)
     }
 
     // ------------------------------------------------------------------------
@@ -897,12 +1033,14 @@ private fun observeReportData() {
         combine(
             transactionRepository.getAllTransactions(),
             transactionLinkGroupRepository.getAllGroups(),
-            financialEventAllocationRepository.observeAllAllocations()
-        ) { transactions, groups, allocations ->
+            financialEventAllocationRepository.observeAllAllocations(),
+            categoryDao.getAllCategories()
+        ) { transactions, groups, allocations, categories ->
             ReportSourceData(
                 transactions = transactions,
                 groups = groups,
-                allocations = allocations
+                allocations = allocations,
+                categories = categories
             )
         }
         .catch { exception ->
@@ -922,6 +1060,9 @@ private fun observeReportData() {
 
             latestAllocations =
                 sourceData.allocations
+
+            latestCategories =
+                sourceData.categories
 
             val hasSavedMonth = savedStateHandle.contains(KEY_SELECTED_MONTH)
             val currentSelected = _uiState.value.selectedMonth
@@ -1093,6 +1234,8 @@ val financialEvents =
                         state.comparisonWindow,
                     flow =
                         state.comparisonFlow,
+                    comparisonMode =
+                        state.comparisonMode,
                     accountFilteredAllTransactions =
                         accountFilteredAllTransactions,
                     resolvedEvents =
@@ -1100,6 +1243,26 @@ val financialEvents =
                     allocations =
                         latestAllocations
                 )
+
+            /*
+             * Step 6:
+             *
+             * Build 50/30/20 Insights summary and multi-month split trend.
+             */
+            val categoryByName = latestCategories.associateBy { it.name.trim().lowercase() }
+            val insightsSummary = buildInsightsSummary(
+                actualIncome = cashFlow.actualIncome,
+                expenseCategories = expenseCategories,
+                categoryByName = categoryByName
+            )
+            val insightsTrendPoints = buildInsightsTrendPoints(
+                anchorMonth = state.selectedMonth,
+                window = state.insightsTrendWindow,
+                accountFilteredAllTransactions = accountFilteredAllTransactions,
+                resolvedEvents = resolvedEvents,
+                allocations = latestAllocations,
+                categoryByName = categoryByName
+            )
 
             _uiState.value =
                 state.copy(
@@ -1116,7 +1279,11 @@ val financialEvents =
                     comparisonItems =
                         comparisonItems,
                     comparisonSummary =
-                        comparisonSummary
+                        comparisonSummary,
+                    insightsSummary =
+                        insightsSummary,
+                    insightsTrendPoints =
+                        insightsTrendPoints
                 )
 
         } catch (c: CancellationException) {
@@ -1224,6 +1391,7 @@ val financialEvents =
         anchorMonth: YearMonth,
         window: ComparisonWindow,
         flow: ReportsFlow,
+        comparisonMode: ComparisonMode,
         accountFilteredAllTransactions: List<Transaction>,
         resolvedEvents: List<ResolvedFinancialEvent>,
         allocations: List<FinancialEventAllocationEntity>
@@ -1236,31 +1404,55 @@ val financialEvents =
         val currencyFormatter = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
         val monthCategoryAmounts = mutableMapOf<YearMonth, Map<String, Double>>()
         val monthTotalAmounts = mutableMapOf<YearMonth, Double>()
+        val netMonthlySummaries = mutableListOf<NetMonthSummary>()
 
         months.forEach { month ->
             val range = ReportDateRange(month.atDay(1), month.atEndOfMonth())
             val monthTxs = accountFilteredAllTransactions.filter { it.belongsToDateRange(range) }
 
-            if (flow == ReportsFlow.EXPENSES) {
-                val categories = buildExpenseCategories(
-                    transactions = monthTxs,
-                    reportRange = range,
-                    resolvedEvents = resolvedEvents,
-                    allocations = allocations
-                )
-                val catMap = categories.associate { it.category to it.totalAmount }
-                monthCategoryAmounts[month] = catMap
-                monthTotalAmounts[month] = categories.sumOf { it.totalAmount }
+            val expCategories = buildExpenseCategories(
+                transactions = monthTxs,
+                reportRange = range,
+                resolvedEvents = resolvedEvents,
+                allocations = allocations
+            )
+            val incCategories = buildIncomeCategories(
+                transactions = monthTxs,
+                reportRange = range,
+                resolvedEvents = resolvedEvents,
+                allocations = allocations
+            )
+            val monthCashFlow = buildCashFlow(expCategories, incCategories)
+            val savingsRate = if (monthCashFlow.actualIncome > 0.0) {
+                (monthCashFlow.netCashFlow / monthCashFlow.actualIncome) * 100.0
             } else {
-                val categories = buildIncomeCategories(
-                    transactions = monthTxs,
-                    reportRange = range,
-                    resolvedEvents = resolvedEvents,
-                    allocations = allocations
+                0.0
+            }
+            netMonthlySummaries.add(
+                NetMonthSummary(
+                    month = month,
+                    income = monthCashFlow.actualIncome,
+                    expense = monthCashFlow.effectiveExpense,
+                    net = monthCashFlow.netCashFlow,
+                    savingsRatePct = savingsRate
                 )
-                val catMap = categories.associate { it.category to it.totalAmount }
-                monthCategoryAmounts[month] = catMap
-                monthTotalAmounts[month] = categories.sumOf { it.totalAmount }
+            )
+
+            when (comparisonMode) {
+                ComparisonMode.EXPENSES -> {
+                    val catMap = expCategories.associate { it.category to it.totalAmount }
+                    monthCategoryAmounts[month] = catMap
+                    monthTotalAmounts[month] = expCategories.sumOf { it.totalAmount }
+                }
+                ComparisonMode.INCOME -> {
+                    val catMap = incCategories.associate { it.category to it.totalAmount }
+                    monthCategoryAmounts[month] = catMap
+                    monthTotalAmounts[month] = incCategories.sumOf { it.totalAmount }
+                }
+                ComparisonMode.NET -> {
+                    monthCategoryAmounts[month] = emptyMap()
+                    monthTotalAmounts[month] = monthCashFlow.netCashFlow
+                }
             }
         }
 
@@ -1272,53 +1464,63 @@ val financialEvents =
         val baselineMonth = if (months.size >= 2) months[months.size - 2] else months.first()
         val targetMonth = months.last()
 
-        val comparisonItems = allCategories.map { category ->
-            val monthlyTotals = months.map { m ->
-                val amt = monthCategoryAmounts[m]?.get(category) ?: 0.0
-                CategoryMonthTotal(
-                    month = m,
-                    amount = amt,
-                    formattedAmount = currencyFormatter.format(amt)
+        val comparisonItems = if (comparisonMode == ComparisonMode.NET) {
+            emptyList()
+        } else {
+            allCategories.map { category ->
+                val monthlyTotals = months.map { m ->
+                    val amt = monthCategoryAmounts[m]?.get(category) ?: 0.0
+                    CategoryMonthTotal(
+                        month = m,
+                        amount = amt,
+                        formattedAmount = currencyFormatter.format(amt)
+                    )
+                }
+
+                val baseAmt = monthCategoryAmounts[baselineMonth]?.get(category) ?: 0.0
+                val targetAmt = monthCategoryAmounts[targetMonth]?.get(category) ?: 0.0
+                val changeAmt = targetAmt - baseAmt
+                val pctChange = if (baseAmt > 0.0) {
+                    (changeAmt / baseAmt) * 100.0
+                } else if (targetAmt > 0.0) {
+                    100.0
+                } else {
+                    0.0
+                }
+
+                val isNew = baseAmt == 0.0 && targetAmt > 0.0
+                val isElim = baseAmt > 0.0 && targetAmt == 0.0
+                val peak = monthlyTotals.maxOfOrNull { it.amount } ?: 0.0
+                val lowest = monthlyTotals.minOfOrNull { it.amount } ?: 0.0
+                val avg = if (monthlyTotals.isNotEmpty()) monthlyTotals.sumOf { it.amount } / monthlyTotals.size else 0.0
+                val changeFromAvg = targetAmt - avg
+                val pctFromAvg = if (avg > 0.0) (changeFromAvg / avg) * 100.0 else 0.0
+
+                CategoryComparisonItem(
+                    category = category,
+                    flow = comparisonMode.toReportsFlowOrDefault(),
+                    monthlyTotals = monthlyTotals,
+                    baselineMonth = baselineMonth,
+                    targetMonth = targetMonth,
+                    baselineAmount = baseAmt,
+                    targetAmount = targetAmt,
+                    changeAmount = changeAmt,
+                    percentageChange = pctChange,
+                    isNew = isNew,
+                    isEliminated = isElim,
+                    peakAmount = peak,
+                    lowestAmount = lowest,
+                    averageAmount = avg,
+                    changeFromAverageAmount = changeFromAvg,
+                    percentageFromAverage = pctFromAvg
                 )
-            }
-
-            val baseAmt = monthCategoryAmounts[baselineMonth]?.get(category) ?: 0.0
-            val targetAmt = monthCategoryAmounts[targetMonth]?.get(category) ?: 0.0
-            val changeAmt = targetAmt - baseAmt
-            val pctChange = if (baseAmt > 0.0) {
-                (changeAmt / baseAmt) * 100.0
-            } else if (targetAmt > 0.0) {
-                100.0
-            } else {
-                0.0
-            }
-
-            val isNew = baseAmt == 0.0 && targetAmt > 0.0
-            val isElim = baseAmt > 0.0 && targetAmt == 0.0
-            val peak = monthlyTotals.maxOfOrNull { it.amount } ?: 0.0
-            val lowest = monthlyTotals.minOfOrNull { it.amount } ?: 0.0
-
-            CategoryComparisonItem(
-                category = category,
-                flow = flow,
-                monthlyTotals = monthlyTotals,
-                baselineMonth = baselineMonth,
-                targetMonth = targetMonth,
-                baselineAmount = baseAmt,
-                targetAmount = targetAmt,
-                changeAmount = changeAmt,
-                percentageChange = pctChange,
-                isNew = isNew,
-                isEliminated = isElim,
-                peakAmount = peak,
-                lowestAmount = lowest
+            }.filter { item ->
+                item.monthlyTotals.any { it.amount > 0.0 }
+            }.sortedWith(
+                compareByDescending<CategoryComparisonItem> { it.targetAmount }
+                    .thenByDescending { kotlin.math.abs(it.changeAmount) }
             )
-        }.filter { item ->
-            item.monthlyTotals.any { it.amount > 0.0 }
-        }.sortedWith(
-            compareByDescending<CategoryComparisonItem> { it.targetAmount }
-                .thenByDescending { kotlin.math.abs(it.changeAmount) }
-        )
+        }
 
         val totalMonthlyTotals = months.map { m ->
             val amt = monthTotalAmounts[m] ?: 0.0
@@ -1332,9 +1534,9 @@ val financialEvents =
         val totalBase = monthTotalAmounts[baselineMonth] ?: 0.0
         val totalTarget = monthTotalAmounts[targetMonth] ?: 0.0
         val totalChange = totalTarget - totalBase
-        val totalPctChange = if (totalBase > 0.0) {
-            (totalChange / totalBase) * 100.0
-        } else if (totalTarget > 0.0) {
+        val totalPctChange = if (kotlin.math.abs(totalBase) > 0.005) {
+            (totalChange / kotlin.math.abs(totalBase)) * 100.0
+        } else if (kotlin.math.abs(totalTarget) > 0.005) {
             100.0
         } else {
             0.0
@@ -1349,9 +1551,50 @@ val financialEvents =
             .minByOrNull { it.changeAmount }
 
         val avgMonthly = if (months.isNotEmpty()) totalMonthlyTotals.sumOf { it.amount } / months.size else 0.0
+        val changeFromAvg = totalTarget - avgMonthly
+        val pctFromAvg = if (kotlin.math.abs(avgMonthly) > 0.005) {
+            (changeFromAvg / kotlin.math.abs(avgMonthly)) * 100.0
+        } else {
+            0.0
+        }
+
+        // Partial-month pacing awareness when viewing the current calendar month mid-month
+        val today = LocalDate.now()
+        val isInProgress = targetMonth == YearMonth.now() && today.dayOfMonth < targetMonth.lengthOfMonth()
+        val elapsedDays = if (isInProgress) today.dayOfMonth else targetMonth.lengthOfMonth()
+        val totalDays = targetMonth.lengthOfMonth()
+        val projectedTarget = if (isInProgress && elapsedDays > 0 && comparisonMode != ComparisonMode.INCOME) {
+            (totalTarget / elapsedDays.toDouble()) * totalDays.toDouble()
+        } else {
+            null
+        }
+        val baselineSameDayAmount = if (isInProgress && months.size >= 2) {
+            val clampedDay = elapsedDays.coerceAtMost(baselineMonth.lengthOfMonth())
+            val sameDayRange = ReportDateRange(baselineMonth.atDay(1), baselineMonth.atDay(clampedDay))
+            val sameDayTxs = accountFilteredAllTransactions.filter { it.belongsToDateRange(sameDayRange) }
+            val sameDayExp = buildExpenseCategories(sameDayTxs, sameDayRange, resolvedEvents, allocations)
+            val sameDayInc = buildIncomeCategories(sameDayTxs, sameDayRange, resolvedEvents, allocations)
+            when (comparisonMode) {
+                ComparisonMode.EXPENSES -> sameDayExp.sumOf { it.totalAmount }
+                ComparisonMode.INCOME -> sameDayInc.sumOf { it.totalAmount }
+                ComparisonMode.NET -> buildCashFlow(sameDayExp, sameDayInc).netCashFlow
+            }
+        } else {
+            null
+        }
+
+        val currentNetSummary = netMonthlySummaries.lastOrNull()
+        val baselineNetSummary = if (netMonthlySummaries.size >= 2) netMonthlySummaries[netMonthlySummaries.size - 2] else null
+        val avgSavingsRate = if (netMonthlySummaries.any { it.income > 0.0 }) {
+            val valid = netMonthlySummaries.filter { it.income > 0.0 }
+            valid.sumOf { it.savingsRatePct } / valid.size
+        } else {
+            null
+        }
 
         val summary = ComparisonOverviewSummary(
-            flow = flow,
+            flow = if (comparisonMode == ComparisonMode.NET) flow else comparisonMode.toReportsFlowOrDefault(),
+            comparisonMode = comparisonMode,
             months = months,
             totalMonthlyTotals = totalMonthlyTotals,
             totalBaselineAmount = totalBase,
@@ -1362,7 +1605,18 @@ val financialEvents =
             topIncreasedAmount = topIncreased?.changeAmount ?: 0.0,
             topDecreasedCategory = topDecreased?.category,
             topDecreasedAmount = topDecreased?.changeAmount ?: 0.0,
-            averageMonthlyAmount = avgMonthly
+            averageMonthlyAmount = avgMonthly,
+            changeFromAverageAmount = changeFromAvg,
+            percentageFromAverage = pctFromAvg,
+            isTargetMonthInProgress = isInProgress,
+            targetElapsedDays = elapsedDays,
+            targetTotalDays = totalDays,
+            projectedTargetAmount = projectedTarget,
+            baselineSameDayAmount = baselineSameDayAmount,
+            netMonthlySummaries = netMonthlySummaries,
+            currentSavingsRatePct = currentNetSummary?.takeIf { it.income > 0.0 }?.savingsRatePct,
+            baselineSavingsRatePct = baselineNetSummary?.takeIf { it.income > 0.0 }?.savingsRatePct,
+            averageSavingsRatePct = avgSavingsRate
         )
 
         return Pair(comparisonItems, summary)
@@ -1891,10 +2145,71 @@ val isFinalMonth =
     // Helpers
     // ------------------------------------------------------------------------
 
+    private fun buildInsightsSummary(
+        actualIncome: Double,
+        expenseCategories: List<ReportsExpenseCategory>,
+        categoryByName: Map<String, CategoryEntity>
+    ): InsightsSummary {
+        val inputs = expenseCategories.map { item ->
+            val entity = categoryByName[item.category.trim().lowercase()]
+            CategoryExpenseInput(
+                categoryName = item.category,
+                effectiveAmount = item.totalAmount,
+                explicitBucket = entity?.spendingBucket,
+                keywords = entity?.keywords.orEmpty()
+            )
+        }
+        return BudgetRuleCalculator.calculate(
+            actualIncome = actualIncome,
+            expenseCategories = inputs
+        )
+    }
+
+    private fun buildInsightsTrendPoints(
+        anchorMonth: YearMonth,
+        window: ComparisonWindow,
+        accountFilteredAllTransactions: List<Transaction>,
+        resolvedEvents: List<ResolvedFinancialEvent>,
+        allocations: List<FinancialEventAllocationEntity>,
+        categoryByName: Map<String, CategoryEntity>
+    ): List<MonthlySplitTrendPoint> {
+        val months = (window.monthsCount - 1 downTo 0).map { anchorMonth.minusMonths(it.toLong()) }
+        return months.map { month ->
+            val range = ReportDateRange(
+                startDate = month.atDay(1),
+                endDate = month.atEndOfMonth()
+            )
+            val monthTxs = accountFilteredAllTransactions.filter { it.belongsToDateRange(range) }
+            val monthExpenses = buildExpenseCategories(
+                transactions = monthTxs,
+                reportRange = range,
+                resolvedEvents = resolvedEvents,
+                allocations = allocations
+            )
+            val monthIncome = buildIncomeCategories(
+                transactions = monthTxs,
+                reportRange = range,
+                resolvedEvents = resolvedEvents,
+                allocations = allocations
+            )
+            val monthCashFlow = buildCashFlow(
+                expenseCategories = monthExpenses,
+                incomeCategories = monthIncome
+            )
+            val monthSummary = buildInsightsSummary(
+                actualIncome = monthCashFlow.actualIncome,
+                expenseCategories = monthExpenses,
+                categoryByName = categoryByName
+            )
+            BudgetRuleCalculator.toTrendPoint(month = month, summary = monthSummary)
+        }
+    }
+
     private data class ReportSourceData(
         val transactions: List<Transaction>,
         val groups: List<TransactionLinkGroup>,
-        val allocations: List<FinancialEventAllocationEntity>
+        val allocations: List<FinancialEventAllocationEntity>,
+        val categories: List<CategoryEntity>
     )
 
     private fun transactionYearMonth(

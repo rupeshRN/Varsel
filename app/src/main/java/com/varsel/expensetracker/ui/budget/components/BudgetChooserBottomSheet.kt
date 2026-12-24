@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.*
@@ -46,7 +47,7 @@ fun BudgetChooserBottomSheet(
                 .padding(bottom = 40.dp)
         ) {
             Text(
-                text = "Create Budget",
+                text = "Create Budget or Goal",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -55,7 +56,7 @@ fun BudgetChooserBottomSheet(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "Choose the type of budget that fits your goal",
+                text = "Track spending limits or allocate money toward savings goals",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -75,14 +76,27 @@ fun BudgetChooserBottomSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Savings Budget Card
+            // Targeted Expense Budget Card
             BudgetTypeOptionCard(
-                title = "Savings budget",
-                description = "Set a target savings goal to track your savings, emergency funds, investments, or income growth.",
+                title = "Targeted expense",
+                description = "Track a specific item inside a category—like Tea under Dining & Food—using description keywords.",
+                icon = Icons.Outlined.TrackChanges,
+                iconColor = MaterialTheme.colorScheme.secondary,
+                backgroundColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                testTag = "choice_targeted_expense_budget",
+                onClick = { onSelectType("TARGETED_EXPENSE") }
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Goal Card (internal budgetType remains "SAVINGS" for backward compatibility)
+            BudgetTypeOptionCard(
+                title = "Goal",
+                description = "Manually allocate full or partial Income & Transfer amounts toward cumulative or repeating savings targets.",
                 icon = Icons.Outlined.Savings,
                 iconColor = Color(0xFF2E7D32),
                 backgroundColor = Color(0xFF2E7D32).copy(alpha = 0.12f),
-                testTag = "choice_savings_budget",
+                testTag = "choice_goal",
                 onClick = { onSelectType("SAVINGS") }
             )
         }

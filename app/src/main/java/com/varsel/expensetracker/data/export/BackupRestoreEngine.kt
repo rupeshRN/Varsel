@@ -47,6 +47,7 @@ class BackupRestoreEngine @Inject constructor(
         val allocations = database.financialEventAllocationDao().getAllAllocationsList()
         val rules = database.customRuleDao().getAllRulesList()
         val groups = database.transactionLinkGroupDao().getAllGroupsList()
+        val goalAllocations = database.goalAllocationDao().getAllAllocationsList()
 
         val root = JSONObject()
         root.put("format", "VARSEL_BACKUP")
@@ -79,6 +80,7 @@ class BackupRestoreEngine @Inject constructor(
                 put("role", t.role)
                 putOpt("bankName", t.bankName)
                 putOpt("rawDescription", t.rawDescription)
+                putOpt("notes", t.notes)
             }
             txArray.put(obj)
         }
@@ -95,6 +97,7 @@ class BackupRestoreEngine @Inject constructor(
                 put("budgetLimit", c.budgetLimit)
                 put("keywords", c.keywords)
                 put("type", c.type)
+                putOpt("spendingBucket", c.spendingBucket)
             }
             catArray.put(obj)
         }
@@ -116,6 +119,9 @@ class BackupRestoreEngine @Inject constructor(
                 putOpt("colorHex", b.colorHex)
                 putOpt("iconName", b.iconName)
                 put("createdAt", b.createdAt)
+                putOpt("matchKeywords", b.matchKeywords)
+                putOpt("goalTrackingMode", b.goalTrackingMode)
+                putOpt("targetDateMillis", b.targetDateMillis)
             }
             budgetArray.put(obj)
         }
@@ -231,6 +237,20 @@ class BackupRestoreEngine @Inject constructor(
             allocArray.put(obj)
         }
         dataObj.put("financialEventAllocations", allocArray)
+
+        // Goal Allocations
+        val goalAllocArray = JSONArray()
+        for (ga in goalAllocations) {
+            val obj = JSONObject().apply {
+                put("id", ga.id)
+                put("goalId", ga.goalId)
+                put("transactionId", ga.transactionId)
+                put("allocatedAmount", ga.allocatedAmount)
+                put("createdAt", ga.createdAt)
+            }
+            goalAllocArray.put(obj)
+        }
+        dataObj.put("goalAllocations", goalAllocArray)
 
         // Custom Rules
         val ruleArray = JSONArray()
@@ -375,7 +395,12 @@ class BackupRestoreEngine @Inject constructor(
                             iconName = o.getString("iconName"),
                             budgetLimit = o.optDouble("budgetLimit", 0.0),
                             keywords = o.optString("keywords", ""),
-                            type = o.optString("type", "EXPENSE")
+                            type = o.optString("type", "EXPENSE"),
+                            spendingBucket = if (o.has("spendingBucket") && !o.isNull("spendingBucket")) {
+                                o.optString("spendingBucket").ifBlank { null }
+                            } else {
+                                null
+                            }
                         )
                     )
                 }
@@ -405,7 +430,8 @@ class BackupRestoreEngine @Inject constructor(
                             transferLinkId = o.optStringOrNull("transferLinkId"),
                             role = o.optString("role", "NORMAL"),
                             bankName = o.optStringOrNull("bankName"),
-                            rawDescription = o.optStringOrNull("rawDescription")
+                            rawDescription = o.optStringOrNull("rawDescription"),
+                            notes = o.optStringOrNull("notes")
                         )
                     )
                 }
@@ -431,7 +457,10 @@ class BackupRestoreEngine @Inject constructor(
                             budgetType = o.optString("budgetType", "EXPENSE"),
                             colorHex = o.optStringOrNull("colorHex"),
                             iconName = o.optStringOrNull("iconName"),
-                            createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                            createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                            matchKeywords = o.optStringOrNull("matchKeywords"),
+                            goalTrackingMode = o.optStringOrNull("goalTrackingMode"),
+                            targetDateMillis = if (o.has("targetDateMillis") && !o.isNull("targetDateMillis")) o.getLong("targetDateMillis") else null
                         )
                     )
                 }
@@ -614,6 +643,33 @@ class BackupRestoreEngine @Inject constructor(
                     )
                 }
                 database.transactionLinkGroupDao().insertGroups(list)
+            }
+
+            // Step 12: Restore Goal Allocations (filtered to existing goal & transaction IDs for FK integrity)
+            val goalAllocArray = dataObj.optJSONArray("goalAllocations")
+            if (goalAllocArray != null) {
+                val validGoalIds = database.budgetDao().getAllBudgetsList().map { it.id }.toSet()
+                val validTxIds = database.transactionDao().getAllTransactionsList().map { it.id }.toSet()
+                val list = mutableListOf<GoalAllocationEntity>()
+                for (i in 0 until goalAllocArray.length()) {
+                    val o = goalAllocArray.getJSONObject(i)
+                    val goalId = o.getLong("goalId")
+                    val txId = o.getLong("transactionId")
+                    if (goalId in validGoalIds && txId in validTxIds) {
+                        list.add(
+                            GoalAllocationEntity(
+                                id = o.optLong("id", 0L),
+                                goalId = goalId,
+                                transactionId = txId,
+                                allocatedAmount = o.getDouble("allocatedAmount"),
+                                createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                            )
+                        )
+                    }
+                }
+                if (list.isNotEmpty()) {
+                    database.goalAllocationDao().insertAllocations(list)
+                }
             }
         }
 

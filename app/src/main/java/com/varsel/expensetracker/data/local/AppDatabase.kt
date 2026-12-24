@@ -8,6 +8,7 @@ import com.varsel.expensetracker.data.local.dao.BudgetDao
 import com.varsel.expensetracker.data.local.dao.CategoryDao
 import com.varsel.expensetracker.data.local.dao.CustomRuleDao
 import com.varsel.expensetracker.data.local.dao.FinancialEventAllocationDao
+import com.varsel.expensetracker.data.local.dao.GoalAllocationDao
 import com.varsel.expensetracker.data.local.dao.LoanAccountDao
 import com.varsel.expensetracker.data.local.dao.LoanPaymentDao
 import com.varsel.expensetracker.data.local.dao.RecurringItemDao
@@ -18,6 +19,7 @@ import com.varsel.expensetracker.data.local.entity.BudgetEntity
 import com.varsel.expensetracker.data.local.entity.CategoryEntity
 import com.varsel.expensetracker.data.local.entity.CustomRuleEntity
 import com.varsel.expensetracker.data.local.entity.FinancialEventAllocationEntity
+import com.varsel.expensetracker.data.local.entity.GoalAllocationEntity
 import com.varsel.expensetracker.data.local.entity.LoanAccountEntity
 import com.varsel.expensetracker.data.local.entity.LoanPaymentEntity
 import com.varsel.expensetracker.data.local.entity.RecurringItemEntity
@@ -40,7 +42,8 @@ import javax.inject.Provider
         LoanAccountEntity::class,
         LoanPaymentEntity::class,
         BudgetEntity::class,
-        RecurringItemEntity::class
+        RecurringItemEntity::class,
+        GoalAllocationEntity::class
     ],
     version = AppDatabase.DATABASE_VERSION,
     exportSchema = true
@@ -68,10 +71,12 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun recurringItemDao(): RecurringItemDao
 
+    abstract fun goalAllocationDao(): GoalAllocationDao
+
     companion object {
 
         const val DATABASE_NAME = "encrypted_expense_tracker.db"
-        const val DATABASE_VERSION = 22
+        const val DATABASE_VERSION = 26
 
         private fun addColumnIfMissing(
             database: SupportSQLiteDatabase,
@@ -642,6 +647,72 @@ val MIGRATION_8_9 =
                 }
             }
 
+        val MIGRATION_22_23 =
+            object : Migration(22, 23) {
+
+                override fun migrate(
+                    database: SupportSQLiteDatabase
+                ) {
+                    addColumnIfMissing(database, "budgets", "matchKeywords", "TEXT")
+                }
+            }
+
+        val MIGRATION_23_24 =
+            object : Migration(23, 24) {
+
+                override fun migrate(
+                    database: SupportSQLiteDatabase
+                ) {
+                    addColumnIfMissing(database, "transactions", "notes", "TEXT")
+                }
+            }
+
+        val MIGRATION_24_25 =
+            object : Migration(24, 25) {
+
+                override fun migrate(
+                    database: SupportSQLiteDatabase
+                ) {
+                    addColumnIfMissing(database, "budgets", "goalTrackingMode", "TEXT")
+                    addColumnIfMissing(database, "budgets", "targetDateMillis", "INTEGER")
+                    // Preserve existing Savings Budget period behavior by defaulting legacy rows to REPEATING.
+                    database.execSQL(
+                        "UPDATE budgets SET goalTrackingMode = 'REPEATING' WHERE UPPER(budgetType) = 'SAVINGS' AND goalTrackingMode IS NULL"
+                    )
+                    database.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS goal_allocations (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            goalId INTEGER NOT NULL,
+                            transactionId INTEGER NOT NULL,
+                            allocatedAmount REAL NOT NULL,
+                            createdAt INTEGER NOT NULL,
+                            FOREIGN KEY(goalId) REFERENCES budgets(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(transactionId) REFERENCES transactions(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent()
+                    )
+                    database.execSQL(
+                        "CREATE INDEX IF NOT EXISTS index_goal_allocations_goalId ON goal_allocations(goalId)"
+                    )
+                    database.execSQL(
+                        "CREATE INDEX IF NOT EXISTS index_goal_allocations_transactionId ON goal_allocations(transactionId)"
+                    )
+                    database.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS index_goal_allocations_goalId_transactionId ON goal_allocations(goalId, transactionId)"
+                    )
+                }
+            }
+
+        val MIGRATION_25_26 =
+            object : Migration(25, 26) {
+                override fun migrate(
+                    database: SupportSQLiteDatabase
+                ) {
+                    addColumnIfMissing(database, "categories", "spendingBucket", "TEXT")
+                }
+            }
+
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -663,7 +734,11 @@ val MIGRATION_8_9 =
             MIGRATION_18_19,
             MIGRATION_19_20,
             MIGRATION_20_21,
-            MIGRATION_21_22
+            MIGRATION_21_22,
+            MIGRATION_22_23,
+            MIGRATION_23_24,
+            MIGRATION_24_25,
+            MIGRATION_25_26
         )
     }
     class SeedCallback(
@@ -743,56 +818,64 @@ val MIGRATION_8_9 =
                     iconName = "ic_home",
                     colorHex = "#795548",
                     keywords = "RENT,HOUSE RENT,ROOM RENT,FLAT RENT,LEASE,MAINTENANCE,TENANCY,SOCIETY,SOCIETY MAINTENANCE",
-                    type = "EXPENSE"
+                    type = "EXPENSE",
+                    spendingBucket = "NEED"
                 ),
                 CategoryEntity(
                     name = "Dining & Food",
                     iconName = "ic_restaurant",
                     colorHex = "#FF9800",
                     keywords = "STARBUCKS,MCDONALD,SWIGGY,ZOMATO,RESTAURANT,CAFE,BAKERY,PIZZA",
-                    type = "EXPENSE"
+                    type = "EXPENSE",
+                    spendingBucket = "WANT"
                 ),
                 CategoryEntity(
                     name = "Groceries",
                     iconName = "ic_cart",
                     colorHex = "#4CAF50",
                     keywords = "WALMART,DMART,SUPERMARKET,GROCERY,BIGBASKET,PRODUCE,WHOLEFOODS",
-                    type = "EXPENSE"
+                    type = "EXPENSE",
+                    spendingBucket = "NEED"
                 ),
                 CategoryEntity(
                     name = "Fuel & Transport",
                     iconName = "ic_car",
                     colorHex = "#9C27B0",
                     keywords = "SHELL,PETROL,UBER,OLA,PARKING,TOLL,METRO,CHEVRON,GASOLINE",
-                    type = "EXPENSE"
+                    type = "EXPENSE",
+                    spendingBucket = "NEED"
                 ),
                 CategoryEntity(
                     name = "Utilities",
                     iconName = "ic_lightning",
                     colorHex = "#2196F3",
                     keywords = "ELECTRIC,WATER,AIRTEL,JIO,BROADBAND,VERIZON,ATT,GAS BILL",
-                    type = "EXPENSE"
+                    type = "EXPENSE",
+                    spendingBucket = "NEED"
                 ),
                 CategoryEntity(
                     name = "Healthcare",
                     iconName = "ic_hospital",
                     colorHex = "#F44336",
                     keywords = "PHARMACY,HOSPITAL,CLINIC,CVS,WALGREENS,MEDICARE,APOLLO",
-                    type = "EXPENSE"
+                    type = "EXPENSE",
+                    spendingBucket = "NEED"
                 ),
                 CategoryEntity(
                     name = "Shopping",
                     iconName = "ic_bag",
                     colorHex = "#E91E63",
                     keywords = "AMAZON,FLIPKART,TARGET,ZARA,CLOTHING,FOOTWEAR,MALL",
-                    type = "EXPENSE"
+                    type = "EXPENSE",
+                    spendingBucket = "WANT"
                 ),
                 CategoryEntity(
                     name = "Entertainment",
                     iconName = "ic_movies",
                     colorHex = "#673AB7",
                     keywords = "NETFLIX,SPOTIFY,CINEMA,MOVIE,THEATRE,STEAM,GAME",
-                    type = "EXPENSE"
+                    type = "EXPENSE",
+                    spendingBucket = "WANT"
                 ),
                 CategoryEntity(
                     name = "Uncategorized",

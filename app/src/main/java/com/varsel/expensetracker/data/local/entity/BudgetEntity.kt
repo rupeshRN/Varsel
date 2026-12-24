@@ -17,5 +17,8 @@ data class BudgetEntity(
     val budgetType: String = "EXPENSE", // "EXPENSE" or "SAVINGS"
     val colorHex: String? = null,
     val iconName: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val matchKeywords: String? = null,
+    val goalTrackingMode: String? = null, // "CUMULATIVE" or "REPEATING" for Goals (budgetType == "SAVINGS")
+    val targetDateMillis: Long? = null // Optional deadline for Cumulative Goals
 )

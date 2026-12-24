@@ -30,8 +30,8 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -48,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -67,6 +68,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +80,7 @@ import com.varsel.expensetracker.ui.components.InlineErrorView
 import com.varsel.expensetracker.ui.transaction.components.BottomActionBar
 import com.varsel.expensetracker.ui.transaction.components.CategorySection
 import com.varsel.expensetracker.ui.transaction.components.DescriptionSection
+import com.varsel.expensetracker.ui.transaction.components.GoalAllocationsSection
 import com.varsel.expensetracker.ui.transaction.components.ManualTransactionEditCard
 import com.varsel.expensetracker.ui.transaction.components.TransactionInfoSection
 import com.varsel.expensetracker.ui.transaction.components.TransactionLinkSection
@@ -98,6 +103,8 @@ fun TransactionDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val saveCompleted by viewModel.saveCompleted.collectAsStateWithLifecycle()
+    val ruleSavedFeedback by viewModel.ruleSavedFeedback.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -129,6 +136,17 @@ fun TransactionDetailScreen(
             if (result == SnackbarResult.ActionPerformed) {
                 event.retryAction?.invoke()
             }
+        }
+    }
+
+    //--------------------------------------------------
+    // Show confirmation when a Smart Rule is saved
+    //--------------------------------------------------
+    LaunchedEffect(ruleSavedFeedback) {
+        val feedback = ruleSavedFeedback
+        if (!feedback.isNullOrBlank()) {
+            Toast.makeText(context, feedback, Toast.LENGTH_SHORT).show()
+            viewModel.consumeRuleSavedFeedback()
         }
     }
 
@@ -182,7 +200,10 @@ fun TransactionDetailScreen(
                         }
                     },
                     onSaveClick = {
-                        if (isImported) {
+                        val onlyNotesChanged = state.editableDescription == state.transaction.description &&
+                            state.selectedCategory == state.transaction.category &&
+                            state.selectedRole == state.transaction.role
+                        if (isImported && !onlyNotesChanged) {
                             rememberSmartRule = false
                             viewModel.setApplyToSimilar(false)
                             viewModel.prepareSaveSmartRuleDialog()
@@ -378,6 +399,54 @@ fun TransactionDetailScreen(
                         onExpandedChange = { isCategoryExpanded = it }
                     )
 
+                    // Notes (category-scoped matching for targeted budgets & search)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.StickyNote2,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Notes",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        OutlinedTextField(
+                            value = state.editableNotes,
+                            onValueChange = viewModel::updateNotes,
+                            placeholder = {
+                                Text("Add personal notes (e.g. movie and tea)")
+                            },
+                            supportingText = {
+                                Text(
+                                    text = "Searchable & matched in ${state.selectedCategory} targeted budgets only.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            },
+                            minLines = 1,
+                            maxLines = 3,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("transaction_notes_input"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        )
+                    }
+
                     // Transaction Role
                     TransactionRoleSection(
                         transactionType = transaction.type,
@@ -437,6 +506,20 @@ fun TransactionDetailScreen(
                             onClearError = {
                                 viewModel.clearTransferError()
                             }
+                        )
+                    }
+
+                    // Goal Allocations (Income, Transfer Out, Transfer In)
+                    val goalSummary = state.goalAllocationSummary
+                    if (state.isGoalEligible && goalSummary != null) {
+                        GoalAllocationsSection(
+                            allocations = state.goalAllocations,
+                            summary = goalSummary,
+                            availableGoals = state.availableGoals,
+                            errorMessage = state.goalAllocationError,
+                            onUpsertAllocation = viewModel::upsertGoalAllocation,
+                            onDeleteAllocation = viewModel::deleteGoalAllocation,
+                            onClearError = viewModel::clearGoalAllocationError
                         )
                     }
 
