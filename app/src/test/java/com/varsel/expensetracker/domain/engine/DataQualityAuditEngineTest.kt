@@ -64,13 +64,13 @@ class DataQualityAuditEngineTest {
                 override suspend fun countTransactionsByReferenceNumber(referenceNumber: String): Int = 0
             },
             statementSnapshotDao = object : StatementSnapshotDao {
-                override suspend fun insertSnapshot(snapshot: StatementSnapshotEntity) {}
+                override suspend fun insertSnapshot(snapshot: StatementSnapshotEntity): Long = 0L
                 override suspend fun insertSnapshots(snapshots: List<StatementSnapshotEntity>) {}
                 override suspend fun getLatestSnapshot(accountId: String): StatementSnapshotEntity? = null
                 override suspend fun getAllSnapshots(): List<StatementSnapshotEntity> = emptyList()
                 override fun observeAllSnapshots(): Flow<List<StatementSnapshotEntity>> = emptyFlow()
                 override suspend fun deleteSnapshotById(id: Long) {}
-                override suspend fun deleteTransactionsForAccountPeriod(accountId: String, startDate: Long, endDate: Long) {}
+                override suspend fun deleteTransactionsForSnapshot(snapshotId: Long) {}
             },
             recurringItemDao = object : RecurringItemDao {
                 override fun getAllRecurringItems(): Flow<List<RecurringItemEntity>> = emptyFlow()
@@ -108,6 +108,7 @@ class DataQualityAuditEngineTest {
                 override suspend fun getPaymentByIdSync(id: Long): LoanPaymentEntity? = null
                 override suspend fun updateLinkedTransaction(paymentId: Long, transactionId: Long?) {}
                 override suspend fun clearLinksForTransactionId(transactionId: Long) {}
+                override suspend fun clearLinksForSnapshot(snapshotId: Long) {}
                 override suspend fun insertPayment(payment: LoanPaymentEntity): Long = 0L
                 override suspend fun insertPayments(payments: List<LoanPaymentEntity>) {}
                 override suspend fun updatePayment(payment: LoanPaymentEntity) {}

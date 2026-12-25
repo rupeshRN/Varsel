@@ -114,4 +114,91 @@ class IndianBankParserTest {
         assertEquals(TransactionType.INCOME, transactions[1].type)
         assertEquals("Indian Bank", transactions[1].bankName)
     }
+
+    @Test
+    fun `test parse extracts dummy Indian Bank statement layouts and wrapped lines accurately`() {
+        val statement = """
+            INDIAN BANK
+            ACCOUNT STATEMENT
+            ACCOUNT ACTIVITY
+            DATE TRANSACTION DETAILS DEBITS CREDITS BALANCE
+            01 Jan 2026 UPI - INR 500.00 INR 10,000.00
+            RVSL/11112222333344
+            555 /BRANCH : ATM
+            SERVICE BRANCH
+            02 Jan 2026 DEMO0001001/ALICE INR 100.00 - INR 9,900.00
+            VENDOR
+            /XXXXX00001/merchant.00
+            00000001/222233334444/Pay to
+            BharatPe Merc /BRANCH :
+            ATM SERVICE BRANCH
+            03 Jan 2026 TEST0002002/Demo INR 750.00 - INR 9,150.00
+            Railways /XXXXX
+            /demo@sbi/333344445555/UPI/BRANCH : ATM
+            SERVICE BRANCH
+            04 Jan 2026 TRANSFER FROM - INR 1,000.00 INR 10,150.00
+            90000000099
+            /IMPS/P2A/444455556666/
+            /For min bal/BOB
+            SAMPLE/BR
+            ANCH : ATM SERVICE BRANCH
+            05 Jan 2026 DEMO0003003/SNACK CORNER INR 150.00 - INR 10,000.00
+            /XXXXX00001/demo1@okdemo/UPI/555566
+            667777/snacks
+            /BRANCH : ATM SERVICE
+            BRANCH
+        """.trimIndent()
+
+        val transactions = indianBankParser.parse(statement)
+        assertEquals(5, transactions.size)
+
+        // 1. UPI RVSL reversal
+        assertEquals("UPI Reversal", transactions[0].description)
+        assertEquals("11112222333344555", transactions[0].referenceNumber)
+
+        // 2. Generic "Pay to BharatPe Merc" falls back to payee name
+        assertEquals("Alice Vendor", transactions[1].description)
+
+        // 3. Generic "UPI" falls back to "Demo Railways"
+        assertEquals("Demo Railways", transactions[2].description)
+
+        // 4. IMPS/P2A middle note before sender name
+        assertEquals("For Min Bal", transactions[3].description)
+        assertEquals("444455556666", transactions[3].referenceNumber)
+
+        // 5. UPI last-token meaningful note with wrapped BRANCH stripped
+        assertEquals("Snacks", transactions[4].description)
+    }
+
+    @Test
+    fun `test parse guards against boilerplate notes overwriting merchant or sender names`() {
+        val statement = """
+            INDIAN BANK
+            ACCOUNT STATEMENT
+            ACCOUNT ACTIVITY
+            DATE TRANSACTION DETAILS DEBITS CREDITS BALANCE
+            01 Feb 2026 DEMO0004004/SnackHub INR 210.00 - INR 9,790.00
+            /XXXXX00002/snackhub@okdemo/UPI/100000000001/Payment for 1a2b3c4d/BRANCH : ATM SERVICE BRANCH
+            02 Feb 2026 DEMO0004005/TelcoCo INR 99.00 - INR 9,691.00
+            /XXXXX00002/telco@okdemo/UPI/100000000002/Payment for UPI Auto/BRANCH : ATM SERVICE BRANCH
+            03 Feb 2026 DEMO0004006/BROADBAND CORP INR 499.00 - INR 9,192.00
+            /XXXXX00002/isp@okdemo/UPI/100000000003/Upiintent/BRANCH : ATM SERVICE BRANCH
+            04 Feb 2026 DEMO0004007/ALICE SAMPLE - INR 500.00 INR 9,692.00
+            /XXXXX00002/alice@okdemo/UPI/100000000004/Transfer to/BRANCH : ATM SERVICE BRANCH
+            05 Feb 2026 TRANSFER FROM 90000000088 - INR 1,000.00 INR 10,692.00
+            /IMPS/P2A/100000000005//IMPS Transac/DAVID SAMPLE/BRANCH : ATM SERVICE BRANCH
+            06 Feb 2026 DEMO0004008/CAROL DEMO INR 30.00 - INR 10,662.00
+            /XXXXX00002/carol@okdemo/UPI/100000000006/Pay to Carol Demo/BRANCH : ATM SERVICE BRANCH
+        """.trimIndent()
+
+        val transactions = indianBankParser.parse(statement)
+        assertEquals(6, transactions.size)
+
+        assertEquals("SnackHub", transactions[0].description)
+        assertEquals("TelcoCo", transactions[1].description)
+        assertEquals("Broadband Corp", transactions[2].description)
+        assertEquals("Alice Sample", transactions[3].description)
+        assertEquals("David Sample", transactions[4].description)
+        assertEquals("Carol Demo", transactions[5].description)
+    }
 }
