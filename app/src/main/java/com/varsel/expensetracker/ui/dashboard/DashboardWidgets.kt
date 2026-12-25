@@ -4,9 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,15 +19,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.varsel.expensetracker.ui.theme.isDark
 import com.varsel.expensetracker.ui.budget.model.BudgetUiModel
 import com.varsel.expensetracker.ui.components.BankLogoBadge
+import com.varsel.expensetracker.ui.components.ReactiveWavyProgressBar
+import com.varsel.expensetracker.ui.components.rememberClickRotation
 import com.varsel.expensetracker.ui.model.AccountBalanceUiModel
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private fun formatMoney(amount: Double): String {
@@ -44,6 +52,7 @@ fun DashboardBudgetsWidget(
 ) {
     val isDark = MaterialTheme.colorScheme.isDark
     var showSelectionDialog by remember { mutableStateOf(false) }
+    val (tuneRotation, triggerTuneRotation) = rememberClickRotation(stepDegrees = 180f)
 
     if (showSelectionDialog) {
         HomeWidgetItemsSelectionDialog(
@@ -125,17 +134,20 @@ fun DashboardBudgetsWidget(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (allBudgets.size > 1) {
                         IconButton(
-                            onClick = { showSelectionDialog = true },
-                            modifier = Modifier.size(32.dp)
+                            onClick = {
+                                triggerTuneRotation()
+                                showSelectionDialog = true
+                            }
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Tune,
                                 contentDescription = "Select budgets to display",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .rotate(tuneRotation)
                             )
                         }
-                        Spacer(modifier = Modifier.width(2.dp))
                     }
 
                     Icon(
@@ -235,12 +247,11 @@ fun DashboardBudgetsWidget(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            LinearProgressIndicator(
-                                progress = { spentRatio },
+                            ReactiveWavyProgressBar(
+                                progress = spentRatio,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
+                                    .height(10.dp),
                                 color = progressColor,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                             )
@@ -280,6 +291,8 @@ fun DashboardAccountsWidget(
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.isDark
+    val carouselState = rememberCarouselState { snapshots.size }
+    val coroutineScope = rememberCoroutineScope()
 
     Column(
         modifier = modifier
@@ -359,124 +372,279 @@ fun DashboardAccountsWidget(
                     )
                 }
             }
+        } else if (snapshots.size == 1) {
+            ExpressiveAccountCardItem(
+                account = snapshots.first(),
+                isBalanceHidden = isBalanceHidden,
+                modifier = Modifier.fillMaxWidth()
+            )
         } else {
-            val pagerState = rememberPagerState(initialPage = 0, pageCount = { snapshots.size })
-
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxWidth(),
-                    pageSpacing = 12.dp
-                ) { page ->
-                    val account = snapshots[page]
-                    val displayName = if (account.bankShortName.isNotBlank() && account.bankShortName != "Bank") {
-                        account.bankShortName
-                    } else if (account.bankName.isNotBlank() && account.bankName != "Bank Account") {
-                        com.varsel.expensetracker.util.BankInfoHelper.getBankShortName(account.bankName)
-                    } else {
-                        "Bank Account"
+                @OptIn(ExperimentalMaterial3Api::class)
+                HorizontalMultiBrowseCarousel(
+                    state = carouselState,
+                    preferredItemWidth = 286.dp,
+                    itemSpacing = 10.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(92.dp)
+                        .testTag("accounts_carousel")
+                ) { index ->
+                    val account = snapshots[index]
+                    val activeIndex = carouselState.currentItem.coerceIn(0, snapshots.lastIndex)
+                    // Directional preview: right peek shows all banks after active; left peek shows all banks before active
+                    val peekAccounts = remember(snapshots, activeIndex, index) {
+                        when {
+                            index > activeIndex -> snapshots.subList(activeIndex + 1, snapshots.size)
+                            index < activeIndex -> snapshots.subList(0, activeIndex)
+                            else -> listOf(account)
+                        }
                     }
 
-                    // Compact 2-Line Fintech Account Card
+                    val cardShape = MaterialTheme.shapes.large
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = cardShape,
                         color = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)
-                        ),
-                        shadowElevation = if (isDark) 0.dp else 1.5.dp,
-                        modifier = Modifier.fillMaxWidth()
+                        tonalElevation = if (isDark) 2.dp else 1.dp,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .maskClip(cardShape)
+                            .maskBorder(
+                                BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.4f else 0.55f)
+                                ),
+                                cardShape
+                            )
+                            .clickable(enabled = index != activeIndex) {
+                                coroutineScope.launch {
+                                    carouselState.animateScrollToItem(index)
+                                }
+                            }
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            BankLogoBadge(
-                                bankName = account.bankName,
-                                size = 36.dp
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // Full account details smoothly fade in when card expands
+                            AccountCardDetailsContent(
+                                account = account,
+                                isBalanceHidden = isBalanceHidden,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val info = carouselItemDrawInfo
+                                        val span = (info.maxSize - info.minSize).coerceAtLeast(1f)
+                                        val expandRatio = ((info.size - info.minSize) / span).coerceIn(0f, 1f)
+                                        alpha = ((expandRatio - 0.3f) / 0.35f).coerceIn(0f, 1f)
+                                    }
                             )
 
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            // Directional remaining-banks icon stack centered inside the visible narrow peek pill
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .layout { measurable, constraints ->
+                                        val mask = carouselItemDrawInfo.maskRect
+                                        val visibleWidth = mask.width.roundToInt().coerceAtLeast(0)
+                                        val placeable = measurable.measure(
+                                            Constraints.fixed(width = visibleWidth, height = constraints.maxHeight)
+                                        )
+                                        layout(constraints.maxWidth, constraints.maxHeight) {
+                                            placeable.place(mask.left.roundToInt(), 0)
+                                        }
+                                    }
+                                    .graphicsLayer {
+                                        val info = carouselItemDrawInfo
+                                        val span = (info.maxSize - info.minSize).coerceAtLeast(1f)
+                                        val expandRatio = ((info.size - info.minSize) / span).coerceIn(0f, 1f)
+                                        alpha = if (info.maskRect.width < 20f) 0f
+                                        else ((0.42f - expandRatio) / 0.28f).coerceIn(0f, 1f)
+                                    }
+                                    .testTag("accounts_peek_icons_$index"),
+                                contentAlignment = Alignment.Center
                             ) {
-                                // Line 1: Bank Name on left, Balance on right
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = displayName,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (isBalanceHidden) "₹ •••••" else formatMoney(account.balance),
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = (-0.3).sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                // Line 2: Account Display Name on left, "Available Balance" on right
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = account.accountDisplayName,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Available Balance",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                                    )
-                                }
+                                PeekBankIconsColumn(accounts = peekAccounts)
                             }
                         }
                     }
                 }
 
-                if (snapshots.size > 1) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        repeat(snapshots.size) { index ->
-                            val isSelected = pagerState.currentPage == index
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 3.dp)
-                                    .height(5.dp)
-                                    .width(if (isSelected) 20.dp else 5.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(
-                                        if (isSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant
-                                    )
-                            )
-                        }
+                // Subtle swipe hint indicators
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(snapshots.size) { index ->
+                        val isSelected = carouselState.currentItem == index
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 3.dp)
+                                .height(5.dp)
+                                .width(if (isSelected) 20.dp else 6.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                )
+                        )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeekBankIconsColumn(accounts: List<AccountBalanceUiModel>) {
+    if (accounts.isEmpty()) return
+
+    val maxVisible = 2
+    val visible = accounts.take(maxVisible)
+    val overflow = (accounts.size - maxVisible).coerceAtLeast(0)
+    val iconSize = when {
+        accounts.size == 1 -> 34.dp
+        overflow > 0 -> 24.dp
+        else -> 28.dp
+    }
+    val spacing = if (overflow > 0) 4.dp else 6.dp
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterVertically)
+    ) {
+        visible.forEach { bank ->
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 1.dp
+            ) {
+                BankLogoBadge(
+                    bankName = bank.bankName,
+                    size = iconSize
+                )
+            }
+        }
+
+        if (overflow > 0) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = "+$overflow",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveAccountCardItem(
+    account: AccountBalanceUiModel,
+    isBalanceHidden: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MaterialTheme.colorScheme.isDark
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)
+        ),
+        tonalElevation = if (isDark) 2.dp else 1.dp,
+        modifier = modifier
+    ) {
+        AccountCardDetailsContent(
+            account = account,
+            isBalanceHidden = isBalanceHidden,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun AccountCardDetailsContent(
+    account: AccountBalanceUiModel,
+    isBalanceHidden: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val displayName = if (account.bankShortName.isNotBlank() && account.bankShortName != "Bank") {
+        account.bankShortName
+    } else if (account.bankName.isNotBlank() && account.bankName != "Bank Account") {
+        com.varsel.expensetracker.util.BankInfoHelper.getBankShortName(account.bankName)
+    } else {
+        "Bank Account"
+    }
+
+    Row(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        BankLogoBadge(
+            bankName = account.bankName,
+            size = 40.dp
+        )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isBalanceHidden) "₹ •••••" else formatMoney(account.balance),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.3).sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = account.accountDisplayName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                Text(
+                    text = "Available",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    maxLines = 1
+                )
             }
         }
     }
@@ -493,6 +661,7 @@ fun DashboardGoalsWidget(
 ) {
     val isDark = MaterialTheme.colorScheme.isDark
     var showSelectionDialog by remember { mutableStateOf(false) }
+    val (tuneRotation, triggerTuneRotation) = rememberClickRotation(stepDegrees = 180f)
 
     if (showSelectionDialog) {
         HomeWidgetItemsSelectionDialog(
@@ -573,17 +742,20 @@ fun DashboardGoalsWidget(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (allGoals.size > 1) {
                         IconButton(
-                            onClick = { showSelectionDialog = true },
-                            modifier = Modifier.size(32.dp)
+                            onClick = {
+                                triggerTuneRotation()
+                                showSelectionDialog = true
+                            }
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Tune,
                                 contentDescription = "Select goals to display",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .rotate(tuneRotation)
                             )
                         }
-                        Spacer(modifier = Modifier.width(2.dp))
                     }
 
                     Icon(
@@ -665,13 +837,12 @@ fun DashboardGoalsWidget(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            LinearProgressIndicator(
-                                progress = { ratio },
+                            ReactiveWavyProgressBar(
+                                progress = ratio,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = if (isCompleted) Color(0xFF10B981) else MaterialTheme.colorScheme.primary,
+                                    .height(10.dp),
+                                color = if (isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                             )
 
