@@ -31,9 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.data.local.entity.BudgetEntity
 import com.varsel.expensetracker.ui.budget.model.BudgetUiModel
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -200,11 +200,11 @@ fun ManageBudgetsBottomSheet(
                                     modifier = Modifier.size(40.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = CategoryIconCatalog.iconFor(budgetModel.budget.iconName ?: budgetModel.budget.categoryName),
-                                            contentDescription = null,
+                                        CategoryIconGlyph(
+                                            categoryOrIconKey = budgetModel.budget.iconName ?: budgetModel.budget.categoryName,
+                                            contentDescription = budgetModel.budget.categoryName,
                                             tint = parsedColor,
-                                            modifier = Modifier.size(20.dp)
+                                            iconSize = 20.dp
                                         )
                                     }
                                 }

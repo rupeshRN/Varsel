@@ -44,6 +44,7 @@ class AutoTransferReconciliationEngineTest {
         override suspend fun getTransactionsByRecurringItemId(recurringItemId: Long): List<TransactionEntity> = emptyList()
         override suspend fun countTransactionsByReferenceNumber(referenceNumber: String): Int = 0
         override suspend fun getAllTransactionsList(): List<TransactionEntity> = emptyList()
+        override suspend fun hasAnyTransactions(): Boolean = false
     }
 
     private class FakeStatementSnapshotDao : StatementSnapshotDao {

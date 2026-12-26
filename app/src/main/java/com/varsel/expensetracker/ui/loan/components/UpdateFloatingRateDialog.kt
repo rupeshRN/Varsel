@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.varsel.expensetracker.domain.engine.LoanAmortizationEngine
 import com.varsel.expensetracker.domain.model.loan.LoanSummary
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -200,7 +201,7 @@ fun UpdateFloatingRateDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedTextField(
+                    NumericKeypadOutlinedTextField(
                         value = benchmarkString,
                         onValueChange = {
                             benchmarkString = it
@@ -208,12 +209,11 @@ fun UpdateFloatingRateDialog(
                         },
                         label = { Text("Repo Rate %") },
                         placeholder = { Text("6.50") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
+                        maxDecimals = 4,
                         modifier = Modifier.weight(1f)
                     )
 
-                    OutlinedTextField(
+                    NumericKeypadOutlinedTextField(
                         value = spreadString,
                         onValueChange = {
                             spreadString = it
@@ -221,19 +221,17 @@ fun UpdateFloatingRateDialog(
                         },
                         label = { Text("Bank Spread %") },
                         placeholder = { Text("2.25") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
+                        maxDecimals = 4,
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = totalRateString,
                     onValueChange = { totalRateString = it },
                     label = { Text("Effective Annual Interest Rate (% p.a.) *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    maxDecimals = 4,
                     leadingIcon = { Icon(Icons.Outlined.Percent, contentDescription = null) },
-                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 

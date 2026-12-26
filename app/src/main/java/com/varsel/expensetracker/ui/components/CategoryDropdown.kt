@@ -10,7 +10,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -22,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.data.local.entity.CategoryEntity
 import com.varsel.expensetracker.ui.design.CategoryPalette
 
@@ -48,9 +46,11 @@ fun CategoryDropdown(
         if (selectedCategory.isNotBlank()) CategoryPalette.colorFor(selectedCategory) else null
     }
 
-    val selectedIcon = remember(selectedCategory) {
-        if (selectedCategory.isNotBlank()) CategoryIconCatalog.iconFor(selectedCategory) else null
-    }
+    val selectedCategoryKey = categories
+        .firstOrNull { it.name.equals(selectedCategory, ignoreCase = true) }
+        ?.iconName
+        ?.ifBlank { selectedCategory }
+        ?: selectedCategory
 
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -65,13 +65,13 @@ fun CategoryDropdown(
             label = {
                 Text(label)
             },
-            leadingIcon = if (selectedIcon != null && selectedColor != null) {
+            leadingIcon = if (selectedCategory.isNotBlank() && selectedColor != null) {
                 {
-                    Icon(
-                        imageVector = selectedIcon,
+                    CategoryIconGlyph(
+                        categoryOrIconKey = selectedCategoryKey,
                         contentDescription = selectedCategory,
                         tint = selectedColor,
-                        modifier = Modifier.size(20.dp)
+                        iconSize = 20.dp
                     )
                 }
             } else null,
@@ -94,16 +94,16 @@ fun CategoryDropdown(
             }
         ) {
             categories.forEach { category ->
-                val icon = CategoryIconCatalog.iconFor(category.iconName.ifBlank { category.name })
+                val iconKey = category.iconName.ifBlank { category.name }
                 val color = CategoryPalette.colorFor(category.name)
 
                 DropdownMenuItem(
                     leadingIcon = {
-                        Icon(
-                            imageVector = icon,
+                        CategoryIconGlyph(
+                            categoryOrIconKey = iconKey,
                             contentDescription = category.name,
                             tint = color,
-                            modifier = Modifier.size(20.dp)
+                            iconSize = 20.dp
                         )
                     },
                     text = {
@@ -125,16 +125,15 @@ fun CategoryDropdown(
                     it.name == selectedCategory
                 }
             ) {
-                val icon = CategoryIconCatalog.iconFor(selectedCategory)
                 val color = CategoryPalette.colorFor(selectedCategory)
 
                 DropdownMenuItem(
                     leadingIcon = {
-                        Icon(
-                            imageVector = icon,
+                        CategoryIconGlyph(
+                            categoryOrIconKey = selectedCategory,
                             contentDescription = selectedCategory,
                             tint = color,
-                            modifier = Modifier.size(20.dp)
+                            iconSize = 20.dp
                         )
                     },
                     text = {

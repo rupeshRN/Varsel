@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#161B1A</color>
+    <color name="widget_border">#283230</color>
+    <color name="widget_text_primary">#EEF3F2</color>
+    <color name="widget_text_secondary">#9FB0AC</color>
+    <color name="widget_expense_bg">#3D1D24</color>
+    <color name="widget_expense_fg">#FFB3BE</color>
+    <color name="widget_income_bg">#143833</color>
+    <color name="widget_income_fg">#7CE0D3</color>
+</resources>

@@ -50,11 +50,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.varsel.expensetracker.category.CategoryIconCatalog
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 import com.varsel.expensetracker.ui.design.AppColors
 import com.varsel.expensetracker.ui.design.CategoryPalette
 import com.varsel.expensetracker.ui.reports.CategoryDrillDownItem
@@ -92,10 +93,6 @@ fun CategoryDrillDownBottomSheet(
 
     val categoryColor = remember(state.categoryName) {
         CategoryPalette.colorFor(state.categoryName)
-    }
-
-    val categoryIcon = remember(state.categoryName) {
-        CategoryIconCatalog.iconFor(state.categoryName)
     }
 
     ModalBottomSheet(
@@ -157,11 +154,11 @@ fun CategoryDrillDownBottomSheet(
                         modifier = Modifier.size(46.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = categoryIcon,
+                            CategoryIconGlyph(
+                                categoryOrIconKey = state.categoryName,
                                 contentDescription = state.categoryName,
                                 tint = categoryColor,
-                                modifier = Modifier.size(24.dp)
+                                iconSize = 24.dp
                             )
                         }
                     }
@@ -252,7 +249,7 @@ fun CategoryDrillDownBottomSheet(
                                 val pctString = when {
                                     pct <= 0.0 -> "0%"
                                     pct >= 99.95 -> "100%"
-                                    pct < 1.0 -> String.format(Locale.getDefault(), "%.1f%%", pct)
+                                    pct < 1.0 -> String.format(LocalLocale.current.platformLocale, "%.1f%%", pct)
                                     pct % 1.0 == 0.0 -> "${pct.toInt()}%"
                                     else -> "${Math.round(pct)}%"
                                 }
@@ -361,7 +358,7 @@ fun CategoryDrillDownBottomSheet(
                         val pctString = when {
                             pct <= 0.0 -> "0%"
                             pct >= 99.95 -> "100%"
-                            pct < 1.0 -> String.format(Locale.getDefault(), "%.1f%%", pct)
+                            pct < 1.0 -> String.format(LocalLocale.current.platformLocale, "%.1f%%", pct)
                             pct % 1.0 == 0.0 -> "${pct.toInt()}%"
                             else -> "${Math.round(pct)}%"
                         }

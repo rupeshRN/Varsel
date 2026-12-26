@@ -205,3 +205,16 @@ fun VarselExpenseTrackerTheme(
 val androidx.compose.material3.ColorScheme.isDark: Boolean
     get() = (0.299f * surface.red + 0.587f * surface.green + 0.114f * surface.blue) < 0.5f
 
+val androidx.compose.material3.ColorScheme.income: androidx.compose.ui.graphics.Color
+    get() = if (isDark) IncomeDark else IncomeLight
+
+val androidx.compose.material3.ColorScheme.onIncome: androidx.compose.ui.graphics.Color
+    get() = if (isDark) OnIncomeDark else OnIncomeLight
+
+val androidx.compose.material3.ColorScheme.incomeContainer: androidx.compose.ui.graphics.Color
+    get() = if (isDark) IncomeContainerDark else IncomeContainerLight
+
+val androidx.compose.material3.ColorScheme.onIncomeContainer: androidx.compose.ui.graphics.Color
+    get() = if (isDark) OnIncomeContainerDark else OnIncomeContainerLight
+
+

@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -750,7 +751,7 @@ fun TransactionDetailScreen(
                                                 PastTimeframe.LAST_180_DAYS -> "6 Months"
                                                 PastTimeframe.CUSTOM -> {
                                                     if (isSelected && state.customCutoffTimestamp != null) {
-                                                        "Since " + SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(state.customCutoffTimestamp))
+                                                        "Since " + SimpleDateFormat("dd MMM", LocalLocale.current.platformLocale).format(Date(state.customCutoffTimestamp))
                                                     } else {
                                                         "Custom Date..."
                                                     }

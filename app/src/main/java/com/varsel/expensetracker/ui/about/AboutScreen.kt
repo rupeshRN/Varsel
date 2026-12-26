@@ -17,10 +17,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.varsel.expensetracker.BuildConfig
 import com.varsel.expensetracker.R
 import com.varsel.expensetracker.data.local.AppDatabase
+import com.varsel.expensetracker.ui.changelog.WhatsNewBottomSheet
+import com.varsel.expensetracker.util.launch.ChangelogCatalog
 
 private const val GITHUB_REPO_URL = "https://github.com/jeobida/varsel"
 
@@ -46,6 +53,7 @@ fun AboutScreen(
     onBackClick: () -> Unit
 ) {
     val context = LocalContext.current
+    var showChangelog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -171,6 +179,66 @@ fun AboutScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // View Changelog Action Row
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { showChangelog = true }
+                    .testTag("about_view_changelog_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.NewReleases,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "View Changelog",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "What's new in v${BuildConfig.VERSION_NAME} and past releases",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = "Open changelog",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(28.dp))
 
             // Footer
@@ -184,6 +252,14 @@ fun AboutScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
         }
+    }
+
+    if (showChangelog) {
+        WhatsNewBottomSheet(
+            releases = ChangelogCatalog.allReleases,
+            isHistoryMode = true,
+            onDismiss = { showChangelog = false }
+        )
     }
 }
 

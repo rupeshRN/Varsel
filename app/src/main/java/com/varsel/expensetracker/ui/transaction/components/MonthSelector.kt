@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -113,7 +114,7 @@ fun MonthSelector(
                 label = "month_chip_border"
             )
 
-            val shortMonth = month.yearMonth.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+            val shortMonth = month.yearMonth.month.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale)
             val label = if (month.yearMonth.year == currentYear) {
                 shortMonth
             } else {

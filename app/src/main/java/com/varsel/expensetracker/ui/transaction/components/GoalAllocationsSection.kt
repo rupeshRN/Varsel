@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -430,7 +431,7 @@ private fun AllocateToGoalSheet(
                 )
             }
 
-            OutlinedTextField(
+            NumericKeypadOutlinedTextField(
                 value = amountText,
                 onValueChange = { input ->
                     if (input.isEmpty() || (input.all { it.isDigit() || it == '.' } && input.count { it == '.' } <= 1)) {
@@ -454,8 +455,6 @@ private fun AllocateToGoalSheet(
                     )
                 },
                 isError = parsedAmount > maxAllowedAmount + 0.01,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()

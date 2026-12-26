@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -126,7 +127,7 @@ private fun MiniMonthCard(
     modifier: Modifier = Modifier
 ) {
     val monthName = monthOverview.yearMonth.format(
-        DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
+        DateTimeFormatter.ofPattern("MMM", LocalLocale.current.platformLocale)
     )
 
     val amount = when (metric) {

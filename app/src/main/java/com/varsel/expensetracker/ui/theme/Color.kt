@@ -88,6 +88,17 @@ val AmoledSurface = Color(0xFF0A0A0A)
 val IncomeGreen = Color(0xFF10B981)
 val IncomeGreenContainer = Color(0xFFD1FAE5)
 
+// Semantic Income Role Tokens (light & dark / AMOLED safe)
+val IncomeLight = Color(0xFF1B7A3B)
+val OnIncomeLight = Color(0xFFFFFFFF)
+val IncomeContainerLight = Color(0xFFC8E6C9)
+val OnIncomeContainerLight = Color(0xFF0E3D1C)
+
+val IncomeDark = Color(0xFF6EE7B7)
+val OnIncomeDark = Color(0xFF003822)
+val IncomeContainerDark = Color(0xFF0F4C2E)
+val OnIncomeContainerDark = Color(0xFFA7F3D0)
+
 /** High-contrast red indicator for expense transactions */
 val ExpenseRed = Color(0xFFEF4444)
 val ExpenseRedContainer = Color(0xFFFEE2E2)

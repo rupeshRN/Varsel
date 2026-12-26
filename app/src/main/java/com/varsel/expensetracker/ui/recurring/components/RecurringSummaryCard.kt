@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.varsel.expensetracker.ui.recurring.model.RecurringPeriod
 import com.varsel.expensetracker.ui.recurring.model.RecurringSummaryModel
+import com.varsel.expensetracker.ui.theme.income
 import com.varsel.expensetracker.ui.theme.isDark
 import com.varsel.expensetracker.util.CurrencyFormatter
 
@@ -60,8 +61,8 @@ fun RecurringSummaryCard(
         Brush.radialGradient(
             colors = listOf(
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                Color(0xFF0F172A),
-                Color(0xFF020617)
+                MaterialTheme.colorScheme.surfaceContainerLow,
+                MaterialTheme.colorScheme.surfaceContainerLowest
             ),
             center = Offset(200f, 0f),
             radius = 950f
@@ -70,19 +71,17 @@ fun RecurringSummaryCard(
         Brush.radialGradient(
             colors = listOf(
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.40f),
-                Color(0xFFFFFFFF),
-                Color(0xFFF8FAFC)
+                MaterialTheme.colorScheme.surface,
+                MaterialTheme.colorScheme.surfaceContainerLow
             ),
             center = Offset(200f, 0f),
             radius = 850f
         )
     }
 
-    val cardBorderColor = if (isDark) {
-        Color(0xFF334155).copy(alpha = 0.55f)
-    } else {
-        Color(0xFFE2E8F0)
-    }
+    val cardBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isDark) 0.45f else 0.6f
+    )
 
     // Determine values according to selected period
     val mainTitle = when (selectedPeriod) {
@@ -239,7 +238,7 @@ fun RecurringSummaryCard(
                         label = "Income",
                         value = incAmount,
                         subtext = incSubtext,
-                        tint = Color(0xFF4CAF50),
+                        tint = MaterialTheme.colorScheme.income,
                         modifier = Modifier.weight(1f)
                     )
                 }

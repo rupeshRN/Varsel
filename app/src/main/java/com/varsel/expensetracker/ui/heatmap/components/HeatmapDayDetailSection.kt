@@ -18,11 +18,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.varsel.expensetracker.category.CategoryIconCatalog
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 import com.varsel.expensetracker.ui.design.CategoryPalette
 import com.varsel.expensetracker.ui.heatmap.DayHeatmapEntry
 import com.varsel.expensetracker.ui.model.TransactionUiModel
@@ -39,7 +41,7 @@ fun HeatmapDayDetailSection(
     if (dayEntry == null) return
 
     val dateFormatted = dayEntry.date.format(
-        DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.getDefault())
+        DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", LocalLocale.current.platformLocale)
     )
 
     Column(
@@ -224,12 +226,21 @@ private fun HeatmapTransactionItem(
                 modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = categoryIcon,
-                        contentDescription = transaction.category,
-                        tint = categoryColor,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    if (!transaction.isTransfer && !transaction.isEventLinked) {
+                        CategoryIconGlyph(
+                            categoryOrIconKey = transaction.category,
+                            contentDescription = transaction.category,
+                            tint = categoryColor,
+                            iconSize = 20.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = categoryIcon,
+                            contentDescription = transaction.category,
+                            tint = categoryColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 

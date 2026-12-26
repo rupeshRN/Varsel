@@ -490,4 +490,7 @@ interface TransactionDao {
         """
     )
     suspend fun countTransactionsByReferenceNumber(referenceNumber: String): Int
+
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions LIMIT 1)")
+    suspend fun hasAnyTransactions(): Boolean
 }

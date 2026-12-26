@@ -38,10 +38,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.category.CategoryMetadata
 import com.varsel.expensetracker.category.CategoryUi
 import com.varsel.expensetracker.domain.model.TransactionType
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 import com.varsel.expensetracker.ui.design.CategoryPalette
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -83,9 +83,6 @@ fun CategorySection(
         combined
     }
 
-    val selectedIcon = remember(selectedCategory) {
-        CategoryIconCatalog.iconFor(selectedCategory)
-    }
     val selectedColor = remember(selectedCategory) {
         CategoryPalette.colorFor(selectedCategory)
     }
@@ -131,11 +128,11 @@ fun CategorySection(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.padding(top = 2.dp)
                     ) {
-                        Icon(
-                            imageVector = selectedIcon,
+                        CategoryIconGlyph(
+                            categoryOrIconKey = selectedCategory,
                             contentDescription = null,
                             tint = selectedColor,
-                            modifier = Modifier.size(15.dp)
+                            iconSize = 15.dp
                         )
                         Text(
                             text = selectedCategory,
@@ -192,11 +189,12 @@ fun CategorySection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = catIcon,
+                            CategoryIconGlyph(
+                                categoryOrIconKey = category.id,
                                 contentDescription = category.id,
                                 tint = if (isSelected) catColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                                iconSize = 18.dp,
+                                fallbackIcon = catIcon
                             )
 
                             Text(

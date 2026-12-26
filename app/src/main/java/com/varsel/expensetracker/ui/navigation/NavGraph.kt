@@ -49,7 +49,9 @@ import com.varsel.expensetracker.ui.transaction.TransactionScreen
 fun NavGraph(
     navController: NavHostController,
     innerPadding: PaddingValues,
-    onDashboardLoadingChanged: (Boolean) -> Unit = {}
+    onDashboardLoadingChanged: (Boolean) -> Unit = {},
+    pendingQuickAddMode: com.varsel.expensetracker.ui.transaction.components.ManualEntryMode? = null,
+    onConsumeQuickAddMode: () -> Unit = {}
 ) {
 
     NavHost(
@@ -115,7 +117,9 @@ fun NavGraph(
                 onNavigateToDataQuality = {
                     navController.navigate("data_quality")
                 },
-                onLoadingStateChanged = onDashboardLoadingChanged
+                onLoadingStateChanged = onDashboardLoadingChanged,
+                pendingQuickAddMode = pendingQuickAddMode,
+                onConsumeQuickAddMode = onConsumeQuickAddMode
             )
         }
 

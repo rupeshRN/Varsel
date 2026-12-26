@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -376,7 +377,7 @@ private fun LoanOverviewTab(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Repaid: ${currencyFormatter.format(loanSummary.totalPrincipalPaid)} (${String.format(Locale.getDefault(), "%.1f", loanSummary.progressPercentage)}%)",
+                            text = "Repaid: ${currencyFormatter.format(loanSummary.totalPrincipalPaid)} (${String.format(LocalLocale.current.platformLocale, "%.1f", loanSummary.progressPercentage)}%)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )

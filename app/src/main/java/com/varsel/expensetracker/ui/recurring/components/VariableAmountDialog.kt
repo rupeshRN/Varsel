@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.varsel.expensetracker.domain.model.recurring.RecurringItem
 import com.varsel.expensetracker.util.CurrencyFormatter
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,7 +90,7 @@ fun VariableAmountDialog(
             )
 
             // Input field
-            OutlinedTextField(
+            NumericKeypadOutlinedTextField(
                 value = amountInput,
                 onValueChange = {
                     amountInput = it
@@ -97,9 +98,7 @@ fun VariableAmountDialog(
                 },
                 label = { Text("Actual Amount Paid / Due") },
                 prefix = { Text("₹ ") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 isError = isError,
-                singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             )

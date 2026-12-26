@@ -1,4 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Varsel Expense Tracker</string>
+
+    <!-- Launcher App Shortcuts -->
+    <string name="shortcut_add_expense_short">Add Expense</string>
+    <string name="shortcut_add_expense_long">Log a new expense</string>
+    <string name="shortcut_add_income_short">Add Income</string>
+    <string name="shortcut_add_income_long">Log a new income</string>
+    <string name="shortcut_import_short">Import Statement</string>
+    <string name="shortcut_import_long">Import bank statement PDF</string>
+
+    <!-- Home Screen Quick-Add Widget -->
+    <string name="widget_description">Track monthly &amp; daily spending with one-tap quick add</string>
+    <string name="widget_this_month">This Month</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_action_expense">+ Expense</string>
+    <string name="widget_action_income">+ Income</string>
+    <string name="widget_open_dashboard_desc">Open Varsel Expense Tracker dashboard</string>
 </resources>

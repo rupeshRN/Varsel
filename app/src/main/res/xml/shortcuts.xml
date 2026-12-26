@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_expense"
+        android:shortcutId="add_expense"
+        android:shortcutLongLabel="@string/shortcut_add_expense_long"
+        android:shortcutShortLabel="@string/shortcut_add_expense_short">
+        <intent
+            android:action="com.varsel.expensetracker.ACTION_ADD_EXPENSE"
+            android:targetClass="com.varsel.expensetracker.MainActivity"
+            android:targetPackage="com.varsel.expensetracker" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_income"
+        android:shortcutId="add_income"
+        android:shortcutLongLabel="@string/shortcut_add_income_long"
+        android:shortcutShortLabel="@string/shortcut_add_income_short">
+        <intent
+            android:action="com.varsel.expensetracker.ACTION_ADD_INCOME"
+            android:targetClass="com.varsel.expensetracker.MainActivity"
+            android:targetPackage="com.varsel.expensetracker" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_import"
+        android:shortcutId="import_statement"
+        android:shortcutLongLabel="@string/shortcut_import_long"
+        android:shortcutShortLabel="@string/shortcut_import_short">
+        <intent
+            android:action="com.varsel.expensetracker.ACTION_IMPORT_STATEMENT"
+            android:targetClass="com.varsel.expensetracker.MainActivity"
+            android:targetPackage="com.varsel.expensetracker" />
+    </shortcut>
+</shortcuts>

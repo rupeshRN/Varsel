@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.varsel.expensetracker.category.CategoryIconCatalog
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 import com.varsel.expensetracker.ui.design.CategoryPalette
 import com.varsel.expensetracker.ui.model.TransactionUiModel
 import com.varsel.expensetracker.ui.theme.isDark
@@ -80,12 +81,21 @@ fun RecentTransactionCard(
             modifier = Modifier.size(40.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = iconStyle.icon,
-                    contentDescription = iconStyle.description,
-                    tint = iconStyle.tint,
-                    modifier = Modifier.size(20.dp)
-                )
+                if (!transaction.isTransfer && !transaction.isEventLinked) {
+                    CategoryIconGlyph(
+                        categoryOrIconKey = transaction.category,
+                        contentDescription = iconStyle.description,
+                        tint = iconStyle.tint,
+                        iconSize = 20.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = iconStyle.icon,
+                        contentDescription = iconStyle.description,
+                        tint = iconStyle.tint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 

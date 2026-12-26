@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -105,10 +106,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Switch
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.domain.model.FinancialEventStatus
 import com.varsel.expensetracker.domain.model.FinancialEventStatusSummary
 import com.varsel.expensetracker.domain.model.TransactionLinkGroup
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 import com.varsel.expensetracker.ui.components.FinancialEventStatusBadge
 import com.varsel.expensetracker.ui.components.rememberFinancialEventStatusPalette
 import com.varsel.expensetracker.ui.design.CategoryPalette
@@ -529,7 +530,6 @@ private fun EventHeroHeaderCard(
     enabled: Boolean
 ) {
     val categoryColor = CategoryPalette.colorFor(group.category)
-    val categoryIcon = CategoryIconCatalog.iconFor(group.category)
     val statusPalette = rememberFinancialEventStatusPalette(statusSummary.status)
 
     Card(
@@ -562,11 +562,11 @@ private fun EventHeroHeaderCard(
                             .background(categoryColor.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = categoryIcon,
+                        CategoryIconGlyph(
+                            categoryOrIconKey = group.category,
                             contentDescription = group.category,
                             tint = categoryColor,
-                            modifier = Modifier.size(26.dp)
+                            iconSize = 26.dp
                         )
                     }
 
@@ -872,7 +872,6 @@ private fun FinancialEventAllocatedRow(
 ) {
     val date = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(Date(item.transaction.dateTimestamp))
     val categoryColor = CategoryPalette.colorFor(item.transaction.category)
-    val categoryIcon = CategoryIconCatalog.iconFor(item.transaction.category)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -899,11 +898,11 @@ private fun FinancialEventAllocatedRow(
                         .background(categoryColor.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = categoryIcon,
+                    CategoryIconGlyph(
+                        categoryOrIconKey = item.transaction.category,
                         contentDescription = item.transaction.category,
                         tint = categoryColor,
-                        modifier = Modifier.size(22.dp)
+                        iconSize = 22.dp
                     )
                 }
 
@@ -1366,7 +1365,6 @@ private fun TransactionPickerRow(
     }
 
     val categoryColor = CategoryPalette.colorFor(avail.transaction.category)
-    val categoryIcon = CategoryIconCatalog.iconFor(avail.transaction.category)
 
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -1407,11 +1405,11 @@ private fun TransactionPickerRow(
                         .background(categoryColor.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = categoryIcon,
+                    CategoryIconGlyph(
+                        categoryOrIconKey = avail.transaction.category,
                         contentDescription = null,
                         tint = categoryColor,
-                        modifier = Modifier.size(18.dp)
+                        iconSize = 18.dp
                     )
                 }
 
@@ -1488,7 +1486,7 @@ private fun TransactionPickerRow(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            OutlinedTextField(
+                            NumericKeypadOutlinedTextField(
                                 value = customAmountText,
                                 onValueChange = {
                                     customAmountText = it
@@ -1498,8 +1496,6 @@ private fun TransactionPickerRow(
                                     }
                                 },
                                 label = { Text("Allocate (₹)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp)
                             )
@@ -1543,7 +1539,6 @@ private fun EditItemAmountDialog(
     val isValid = amountVal > 0.0 && amountVal <= (item.totalTransactionAmount + 0.01)
 
     val categoryColor = CategoryPalette.colorFor(item.transaction.category)
-    val categoryIcon = CategoryIconCatalog.iconFor(item.transaction.category)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1592,11 +1587,11 @@ private fun EditItemAmountDialog(
                                 .background(categoryColor.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = categoryIcon,
+                            CategoryIconGlyph(
+                                categoryOrIconKey = item.transaction.category,
                                 contentDescription = null,
                                 tint = categoryColor,
-                                modifier = Modifier.size(20.dp)
+                                iconSize = 20.dp
                             )
                         }
 
@@ -1635,15 +1630,13 @@ private fun EditItemAmountDialog(
                     }
                 }
 
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
                     label = { Text("Allocated Amount (₹)") },
                     supportingText = {
                         Text("Max allowed: ₹%,.2f".format(item.totalTransactionAmount))
                     },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     isError = amountText.isNotBlank() && !isValid,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -1744,7 +1737,6 @@ private fun EditFinancialEventDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     val currentCategoryColor = CategoryPalette.colorFor(category)
-                    val currentCategoryIcon = CategoryIconCatalog.iconFor(category)
 
                     OutlinedTextField(
                         value = category,
@@ -1759,11 +1751,11 @@ private fun EditFinancialEventDialog(
                                     .background(currentCategoryColor.copy(alpha = 0.2f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = currentCategoryIcon,
+                                CategoryIconGlyph(
+                                    categoryOrIconKey = category,
                                     contentDescription = null,
                                     tint = currentCategoryColor,
-                                    modifier = Modifier.size(14.dp)
+                                    iconSize = 14.dp
                                 )
                             }
                         },
@@ -1780,7 +1772,6 @@ private fun EditFinancialEventDialog(
                     ) {
                         categories.forEach { availableCategory ->
                             val catColor = CategoryPalette.colorFor(availableCategory)
-                            val catIcon = CategoryIconCatalog.iconFor(availableCategory)
 
                             DropdownMenuItem(
                                 text = {
@@ -1795,11 +1786,11 @@ private fun EditFinancialEventDialog(
                                                 .background(catColor.copy(alpha = 0.15f)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(
-                                                imageVector = catIcon,
+                                            CategoryIconGlyph(
+                                                categoryOrIconKey = availableCategory,
                                                 contentDescription = null,
                                                 tint = catColor,
-                                                modifier = Modifier.size(16.dp)
+                                                iconSize = 16.dp
                                             )
                                         }
                                         Text(availableCategory, fontWeight = if (availableCategory == category) FontWeight.Bold else FontWeight.Normal)
@@ -1815,7 +1806,7 @@ private fun EditFinancialEventDialog(
                 }
 
                 // Expected Reimbursements from roommates (Optional)
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = expectedText,
                     onValueChange = { input ->
                         if (input.isEmpty() || input.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
@@ -1849,8 +1840,6 @@ private fun EditFinancialEventDialog(
                         }
                         Text(help)
                     },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()

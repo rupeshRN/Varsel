@@ -67,6 +67,7 @@ import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.ui.graphics.vector.ImageVector
+import java.text.BreakIterator
 
 data class IconOption(
     val key: String,
@@ -75,6 +76,8 @@ data class IconOption(
 )
 
 object CategoryIconCatalog {
+
+    const val EMOJI_PREFIX = "emoji:"
 
     const val FOOD = "ic_restaurant"
     const val TRAVEL = "ic_car"
@@ -230,6 +233,112 @@ object CategoryIconCatalog {
         return categoryMap[trimmed] ?: categoryMap.entries.firstOrNull { 
             it.key.contains(trimmed) || trimmed.contains(it.key) 
         }?.value
+    }
+
+    fun encodeEmoji(emoji: String): String = "$EMOJI_PREFIX${emoji.trim()}"
+
+    fun isEmojiKey(value: String?): Boolean {
+        val trimmed = value?.trim().orEmpty()
+        if (trimmed.isBlank()) return false
+        if (trimmed.startsWith(EMOJI_PREFIX)) {
+            return trimmed.removePrefix(EMOJI_PREFIX).isNotBlank()
+        }
+        return extractSingleEmoji(trimmed) == trimmed
+    }
+
+    /**
+     * Resolves an emoji glyph for an icon key (e.g. "emoji:🍜"), raw emoji string,
+     * or category name backed by an emoji-configured CategoryEntity.
+     * Returns null when the category uses a Material vector icon.
+     */
+    fun emojiFor(categoryOrIconKey: String?): String? {
+        val raw = categoryOrIconKey?.trim().orEmpty()
+        if (raw.isBlank()) return null
+
+        if (raw.startsWith(EMOJI_PREFIX)) {
+            return raw.removePrefix(EMOJI_PREFIX).trim().takeIf { it.isNotBlank() }
+        }
+
+        if (!raw.startsWith("ic_", ignoreCase = true) && isRawEmojiCluster(raw)) {
+            return raw
+        }
+
+        getCategory(raw)?.let { entity ->
+            val iconName = entity.iconName.trim()
+            if (iconName.startsWith(EMOJI_PREFIX)) {
+                return iconName.removePrefix(EMOJI_PREFIX).trim().takeIf { it.isNotBlank() }
+            }
+            if (iconName.isNotBlank() && !iconName.startsWith("ic_", ignoreCase = true) && isRawEmojiCluster(iconName)) {
+                return iconName
+            }
+        }
+
+        return null
+    }
+
+    /**
+     * Extracts the last valid single emoji grapheme cluster from free-form text
+     * using locale-safe BreakIterator boundaries so ZWJ sequences, skin tones,
+     * flags, and variation selectors stay intact.
+     */
+    fun extractSingleEmoji(input: String): String? {
+        val trimmed = input.trim()
+        if (trimmed.isBlank()) return null
+
+        val boundary = BreakIterator.getCharacterInstance()
+        boundary.setText(trimmed)
+        var start = boundary.first()
+        var end = boundary.next()
+        var lastValidEmoji: String? = null
+
+        while (end != BreakIterator.DONE) {
+            val cluster = trimmed.substring(start, end)
+            if (isRawEmojiCluster(cluster)) {
+                lastValidEmoji = cluster
+            }
+            start = end
+            end = boundary.next()
+        }
+
+        return lastValidEmoji
+    }
+
+    private fun isRawEmojiCluster(cluster: String): Boolean {
+        if (cluster.isBlank()) return false
+        var hasEmojiMarker = false
+        var hasPlainText = false
+
+        var i = 0
+        while (i < cluster.length) {
+            val cp = cluster.codePointAt(i)
+            val charCount = Character.charCount(cp)
+            val type = Character.getType(cp)
+
+            when {
+                cp == 0x200D || cp == 0xFE0F || cp == 0x20E3 -> hasEmojiMarker = true
+                cp in 0x1F1E6..0x1F1FF -> hasEmojiMarker = true // Regional indicators (flags)
+                cp in 0x1F000..0x1FAFF -> hasEmojiMarker = true // Supplemental pictographs/emojis
+                cp in 0x2600..0x27BF -> hasEmojiMarker = true   // Misc symbols & dingbats
+                cp in 0x2300..0x23FF -> hasEmojiMarker = true   // Technical symbols (watches, timers)
+                cp in 0x2B00..0x2BFF -> hasEmojiMarker = true   // Misc symbols & arrows
+                cp in 0x203C..0x3299 && type == Character.OTHER_SYMBOL.toInt() -> hasEmojiMarker = true
+                cp in 0x1F3FB..0x1F3FF -> hasEmojiMarker = true // Skin tone modifiers
+                cp < 0x80 && (Character.isLetterOrDigit(cp) || cp == '#' .code || cp == '*'.code) -> {
+                    // Allowed only if combined with keycap sequence (U+20E3 / U+FE0F)
+                    hasPlainText = true
+                }
+                !Character.isWhitespace(cp) && type != Character.NON_SPACING_MARK.toInt() && type != Character.FORMAT.toInt() -> {
+                    return false
+                }
+            }
+            i += charCount
+        }
+
+        if (hasPlainText) {
+            val isKeycap = cluster.any { it == '\u20E3' }
+            return hasEmojiMarker && isKeycap
+        }
+        return hasEmojiMarker
     }
 
     fun iconKeyForCategory(categoryName: String, isIncome: Boolean = false): String {

@@ -21,6 +21,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.varsel.expensetracker.domain.model.loan.InterestRateType
 import com.varsel.expensetracker.domain.model.loan.LoanRepaymentType
 import com.varsel.expensetracker.domain.model.loan.LoanType
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
+import com.varsel.expensetracker.util.numeric.NumericKeypadMode
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -163,14 +165,12 @@ fun AddEditLoanScreen(
             }
 
             // Principal Amount
-            OutlinedTextField(
+            NumericKeypadOutlinedTextField(
                 value = uiState.principalString,
                 onValueChange = { viewModel.onPrincipalChange(it) },
                 label = { Text("Principal Borrowed (₹) *") },
                 placeholder = { Text("e.g. 2500000") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 leadingIcon = { Icon(Icons.Outlined.CurrencyRupee, contentDescription = null) },
-                singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -265,22 +265,20 @@ fun AddEditLoanScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedTextField(
+                                NumericKeypadOutlinedTextField(
                                     value = uiState.benchmarkRateString,
                                     onValueChange = { viewModel.onBenchmarkRateChange(it) },
                                     label = { Text("Repo Rate %") },
                                     placeholder = { Text("e.g. 6.50") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    singleLine = true,
+                                    maxDecimals = 4,
                                     modifier = Modifier.weight(1f)
                                 )
-                                OutlinedTextField(
+                                NumericKeypadOutlinedTextField(
                                     value = uiState.spreadRateString,
                                     onValueChange = { viewModel.onSpreadRateChange(it) },
                                     label = { Text("Bank Spread %") },
                                     placeholder = { Text("e.g. 2.25") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    singleLine = true,
+                                    maxDecimals = 4,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -299,7 +297,7 @@ fun AddEditLoanScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = uiState.interestRateString,
                     onValueChange = { viewModel.onInterestRateChange(it) },
                     label = {
@@ -312,15 +310,15 @@ fun AddEditLoanScreen(
                         )
                     },
                     placeholder = { Text("e.g. 8.5") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    maxDecimals = 4,
                     leadingIcon = { Icon(Icons.Outlined.Percent, contentDescription = null) },
-                    singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
 
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = uiState.tenureMonthsString,
                     onValueChange = { viewModel.onTenureMonthsChange(it) },
+                    mode = NumericKeypadMode.INTEGER,
                     label = {
                         Text(
                             if (uiState.loanType == LoanType.GOLD_LOAN && uiState.repaymentType == LoanRepaymentType.BULLET_YEARLY) {
@@ -331,9 +329,7 @@ fun AddEditLoanScreen(
                         )
                     },
                     placeholder = { Text(if (uiState.loanType == LoanType.GOLD_LOAN) "12" else "240") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
-                    singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -412,14 +408,12 @@ fun AddEditLoanScreen(
                             )
                         }
 
-                        OutlinedTextField(
+                        NumericKeypadOutlinedTextField(
                             value = uiState.emiAmountString,
                             onValueChange = { viewModel.onEmiAmountChange(it) },
                             label = { Text("Monthly EMI (₹)") },
                             enabled = !uiState.isAutoEmi,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             leadingIcon = { Icon(Icons.Outlined.Payment, contentDescription = null) },
-                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

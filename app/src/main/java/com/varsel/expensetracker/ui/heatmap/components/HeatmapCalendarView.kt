@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,7 +41,7 @@ fun HeatmapCalendarView(
     modifier: Modifier = Modifier
 ) {
     val monthTitle = uiState.selectedYearMonth.format(
-        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+        DateTimeFormatter.ofPattern("MMMM yyyy", LocalLocale.current.platformLocale)
     )
 
     Surface(

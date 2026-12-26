@@ -31,6 +31,7 @@ import com.varsel.expensetracker.domain.model.loan.LoanPaymentType
 import com.varsel.expensetracker.domain.model.loan.LoanRepaymentType
 import com.varsel.expensetracker.domain.model.loan.LoanSummary
 import com.varsel.expensetracker.domain.model.loan.LoanType
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.*
@@ -421,7 +422,7 @@ fun RecordPaymentDialog(
                 }
 
                 // Total Amount
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = amountString,
                     onValueChange = {
                         amountString = it
@@ -429,9 +430,7 @@ fun RecordPaymentDialog(
                         updateSplits(total, paymentType)
                     },
                     label = { Text("Payment Amount (₹)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     leadingIcon = { Icon(Icons.Outlined.CurrencyRupee, contentDescription = null) },
-                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -440,20 +439,16 @@ fun RecordPaymentDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
+                    NumericKeypadOutlinedTextField(
                         value = principalString,
                         onValueChange = { principalString = it },
                         label = { Text("Principal (₹)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    NumericKeypadOutlinedTextField(
                         value = interestString,
                         onValueChange = { interestString = it },
                         label = { Text("Interest (₹)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                 }

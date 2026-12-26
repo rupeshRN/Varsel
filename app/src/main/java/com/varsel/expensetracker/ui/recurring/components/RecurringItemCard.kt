@@ -49,14 +49,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.domain.model.recurring.RecurringType
 import com.varsel.expensetracker.ui.recurring.model.RecurringItemUiModel
+import com.varsel.expensetracker.ui.theme.income
 
 @Composable
 fun RecurringItemCard(
@@ -75,7 +74,7 @@ fun RecurringItemCard(
 
     val item = uiModel.item
     val isIncome = item.type == RecurringType.INCOME
-    val amountColor = if (isIncome) Color(0xFF4CAF50) else MaterialTheme.colorScheme.onSurface
+    val amountColor = if (isIncome) MaterialTheme.colorScheme.income else MaterialTheme.colorScheme.onSurface
 
     val dueContainerColor = when {
         !item.isActive -> MaterialTheme.colorScheme.surfaceContainer
@@ -125,6 +124,7 @@ fun RecurringItemCard(
                     title = item.title,
                     category = item.category,
                     categoryColorHex = uiModel.categoryColorHex,
+                    categoryIconKey = uiModel.categoryIcon,
                     size = 44.dp
                 )
 
@@ -201,8 +201,7 @@ fun RecurringItemCard(
 
                 Box {
                     IconButton(
-                        onClick = { showMenu = true },
-                        modifier = Modifier.size(32.dp)
+                        onClick = { showMenu = true }
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,

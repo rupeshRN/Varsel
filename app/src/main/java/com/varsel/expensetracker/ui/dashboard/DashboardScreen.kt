@@ -63,7 +63,9 @@ fun DashboardScreen(
     onNavigateToBudgets: () -> Unit = {},
     onNavigateToRecurring: () -> Unit = {},
     onNavigateToDataQuality: () -> Unit = {},
-    onLoadingStateChanged: (Boolean) -> Unit = {}
+    onLoadingStateChanged: (Boolean) -> Unit = {},
+    pendingQuickAddMode: ManualEntryMode? = null,
+    onConsumeQuickAddMode: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -97,6 +99,14 @@ fun DashboardScreen(
     var featureDialog by remember { mutableStateOf<FeatureDialogState>(FeatureDialogState.None) }
     var showAddTransactionSheet by remember { mutableStateOf(false) }
     var manualEntryMode by remember { mutableStateOf(ManualEntryMode.EXPENSE) }
+
+    LaunchedEffect(pendingQuickAddMode) {
+        if (pendingQuickAddMode != null) {
+            manualEntryMode = pendingQuickAddMode
+            showAddTransactionSheet = true
+            onConsumeQuickAddMode()
+        }
+    }
 
     val statementPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()

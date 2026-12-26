@@ -1,7 +1,11 @@
 package com.varsel.expensetracker.ui.category
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -106,6 +111,7 @@ import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.data.local.entity.CategoryEntity
 import com.varsel.expensetracker.data.local.entity.CustomRuleEntity
 import com.varsel.expensetracker.domain.model.SpendingBucket
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -570,11 +576,12 @@ private fun CategoryListView(
                                 .background(categoryColor.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = CategoryIconCatalog.iconFor(category.iconName.ifBlank { category.name }),
+                            CategoryIconGlyph(
+                                categoryOrIconKey = category.iconName.ifBlank { category.name },
                                 contentDescription = category.name,
                                 tint = categoryColor,
-                                modifier = Modifier.size(24.dp)
+                                iconSize = 24.dp,
+                                emojiFontSize = 22.sp
                             )
                         }
 
@@ -1125,6 +1132,13 @@ private fun AddEditCategoryDialog(
     var selectedIconKey by remember {
         mutableStateOf(initialCategory?.iconName?.ifBlank { "ic_restaurant" } ?: "ic_restaurant")
     }
+    var selectedPickerTab by remember {
+        mutableStateOf(if (CategoryIconCatalog.isEmojiKey(selectedIconKey)) 1 else 0)
+    }
+    var customEmojiText by remember {
+        mutableStateOf(CategoryIconCatalog.emojiFor(selectedIconKey).orEmpty())
+    }
+    var customEmojiError by remember { mutableStateOf<String?>(null) }
     var selectedColorHex by remember {
         mutableStateOf(initialCategory?.colorHex?.ifBlank { "#4CAF50" } ?: "#4CAF50")
     }
@@ -1205,69 +1219,203 @@ private fun AddEditCategoryDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    // Icon Selector
+                    // Icon / Emoji Selector with Live Preview
+                    val parsedColor = remember(selectedColorHex) {
+                        try {
+                            Color(android.graphics.Color.parseColor(selectedColorHex))
+                        } catch (e: Exception) {
+                            Color.Unspecified
+                        }
+                    }
+                    val effectivePreviewColor = if (parsedColor == Color.Unspecified) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        parsedColor
+                    }
+                    val selectedEmoji = CategoryIconCatalog.emojiFor(selectedIconKey)
                     val selectedIconOption = CategoryIconCatalog.availableIcons.firstOrNull {
                         it.key.equals(selectedIconKey, ignoreCase = true)
                     }
+                    val selectedEmojiLabel = if (selectedEmoji != null) "Emoji" else null
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Choose Icon",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                        )
-                        if (selectedIconOption != null) {
-                            Text(
-                                text = selectedIconOption.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(5),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(210.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(CategoryIconCatalog.availableIcons, key = { it.key }) { iconOption ->
-                            val isSelected = selectedIconKey.equals(iconOption.key, ignoreCase = true)
-                            val parsedColor = try {
-                                Color(android.graphics.Color.parseColor(selectedColorHex))
-                            } catch (e: Exception) {
-                                MaterialTheme.colorScheme.primary
-                            }
-
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        if (isSelected) parsedColor.copy(alpha = 0.2f)
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                    )
-                                    .border(
-                                        width = if (isSelected) 2.dp else 0.dp,
-                                        color = if (isSelected) parsedColor else Color.Transparent,
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                    .clickable { selectedIconKey = iconOption.key }
-                                    .testTag("icon_option_${iconOption.key}"),
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(effectivePreviewColor.copy(alpha = 0.16f))
+                                    .border(1.5.dp, effectivePreviewColor.copy(alpha = 0.45f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = iconOption.icon,
-                                    contentDescription = iconOption.label,
-                                    tint = if (isSelected) parsedColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp)
+                                CategoryIconGlyph(
+                                    categoryOrIconKey = selectedIconKey,
+                                    contentDescription = selectedEmojiLabel ?: selectedIconOption?.label ?: "Selected icon",
+                                    tint = effectivePreviewColor,
+                                    iconSize = 22.dp,
+                                    emojiFontSize = 22.sp
                                 )
                             }
+                            Column {
+                                Text(
+                                    text = "Choose Icon or Emoji",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                                Text(
+                                    text = selectedEmojiLabel ?: selectedIconOption?.label ?: "Select an icon",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    // Segmented Tabs: Icons | Emojis
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(0 to "Icons", 1 to "Emojis").forEach { (tabIndex, label) ->
+                                val isSelected = selectedPickerTab == tabIndex
+                                Surface(
+                                    onClick = { selectedPickerTab = tabIndex },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                    tonalElevation = if (isSelected) 2.dp else 0.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("category_picker_tab_${label.lowercase()}")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedContent(
+                        targetState = selectedPickerTab,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "category_icon_emoji_picker"
+                    ) { activeTab ->
+                        if (activeTab == 0) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(5),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(210.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(CategoryIconCatalog.availableIcons, key = { it.key }) { iconOption ->
+                                    val isSelected = selectedIconKey.equals(iconOption.key, ignoreCase = true)
+
+                                    Box(
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                if (isSelected) effectivePreviewColor.copy(alpha = 0.2f)
+                                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                            )
+                                            .border(
+                                                width = if (isSelected) 2.dp else 0.dp,
+                                                color = if (isSelected) effectivePreviewColor else Color.Transparent,
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                            .clickable {
+                                                selectedIconKey = iconOption.key
+                                                customEmojiError = null
+                                            }
+                                            .testTag("icon_option_${iconOption.key}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = iconOption.icon,
+                                            contentDescription = iconOption.label,
+                                            tint = if (isSelected) effectivePreviewColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            OutlinedTextField(
+                                value = customEmojiText,
+                                onValueChange = { rawInput ->
+                                    if (rawInput.isBlank()) {
+                                        customEmojiText = ""
+                                        customEmojiError = null
+                                        return@OutlinedTextField
+                                    }
+                                    val extracted = CategoryIconCatalog.extractSingleEmoji(rawInput)
+                                    if (extracted != null) {
+                                        customEmojiText = extracted
+                                        selectedIconKey = CategoryIconCatalog.encodeEmoji(extracted)
+                                        customEmojiError = null
+                                    } else {
+                                        customEmojiError = "Enter a single emoji from your keyboard"
+                                    }
+                                },
+                                label = { Text("Emoji") },
+                                placeholder = { Text("Tap to pick from keyboard") },
+                                singleLine = true,
+                                isError = customEmojiError != null,
+                                supportingText = {
+                                    Text(
+                                        text = customEmojiError ?: "Use the emoji key on your keyboard or paste any emoji"
+                                    )
+                                },
+                                trailingIcon = if (customEmojiText.isNotEmpty()) {
+                                    {
+                                        IconButton(
+                                            onClick = {
+                                                customEmojiText = ""
+                                                customEmojiError = null
+                                            },
+                                            modifier = Modifier.testTag("clear_custom_emoji_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Clear,
+                                                contentDescription = "Clear custom emoji"
+                                            )
+                                        }
+                                    }
+                                } else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("custom_emoji_input")
+                            )
                         }
                     }
 
@@ -1342,13 +1490,11 @@ private fun AddEditCategoryDialog(
                             }
                         }
 
-                        OutlinedTextField(
+                        NumericKeypadOutlinedTextField(
                             value = budgetText,
                             onValueChange = { budgetText = it },
                             label = { Text("Monthly Budget Limit (Optional)") },
                             placeholder = { Text("0.00") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

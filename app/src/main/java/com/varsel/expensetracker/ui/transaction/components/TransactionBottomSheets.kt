@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -363,7 +364,7 @@ fun TransactionMonthPickerSheet(
                                 val isSelected = entry != null && entry == selectedMonth
                                 val label = ym.month.getDisplayName(
                                     TextStyle.SHORT,
-                                    Locale.getDefault()
+                                    LocalLocale.current.platformLocale
                                 )
 
                                 Surface(

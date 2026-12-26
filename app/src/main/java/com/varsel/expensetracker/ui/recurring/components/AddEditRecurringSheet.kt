@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
@@ -101,7 +102,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import com.varsel.expensetracker.ui.components.BankLogoBadge
 import com.varsel.expensetracker.ui.design.CategoryPalette
+import com.varsel.expensetracker.ui.theme.income
+import com.varsel.expensetracker.ui.theme.incomeContainer
 import com.varsel.expensetracker.ui.theme.isDark
+import com.varsel.expensetracker.ui.theme.onIncome
+import com.varsel.expensetracker.ui.theme.onIncomeContainer
 import com.varsel.expensetracker.ui.transaction.model.AccountOption
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -188,15 +193,23 @@ fun AddEditRecurringSheet(
     val themeColor = when (selectedType) {
         RecurringType.EXPENSE -> MaterialTheme.colorScheme.error
         RecurringType.SUBSCRIPTION -> MaterialTheme.colorScheme.secondary
-        RecurringType.INCOME -> if (isDark) Color(0xFFA5D6A7) else Color(0xFF2E7D32)
+        RecurringType.INCOME -> MaterialTheme.colorScheme.income
     }
 
     val buttonContainerColor = when {
         !canSave -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
         selectedType == RecurringType.EXPENSE -> MaterialTheme.colorScheme.primary
         selectedType == RecurringType.SUBSCRIPTION -> MaterialTheme.colorScheme.secondary
-        selectedType == RecurringType.INCOME -> if (isDark) Color(0xFF66BB6A) else Color(0xFF2E7D32)
+        selectedType == RecurringType.INCOME -> MaterialTheme.colorScheme.income
         else -> MaterialTheme.colorScheme.primary
+    }
+
+    val buttonContentColor = when {
+        !canSave -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        selectedType == RecurringType.EXPENSE -> MaterialTheme.colorScheme.onPrimary
+        selectedType == RecurringType.SUBSCRIPTION -> MaterialTheme.colorScheme.onSecondary
+        selectedType == RecurringType.INCOME -> MaterialTheme.colorScheme.onIncome
+        else -> MaterialTheme.colorScheme.onPrimary
     }
 
     ModalBottomSheet(
@@ -379,7 +392,7 @@ fun AddEditRecurringSheet(
             )
 
             // Compact Amount Input (No big card as explicitly requested)
-            OutlinedTextField(
+            NumericKeypadOutlinedTextField(
                 value = amountText,
                 onValueChange = { newText ->
                     if (newText.isEmpty() || newText.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
@@ -423,11 +436,6 @@ fun AddEditRecurringSheet(
                 textStyle = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
-                ),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Next
                 ),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = themeColor,
@@ -815,7 +823,7 @@ fun AddEditRecurringSheet(
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = buttonContainerColor,
-                    contentColor = if (canSave) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    contentColor = buttonContentColor,
                     disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 ),
@@ -868,7 +876,7 @@ private fun RecurringSegmentedRow(
                     when (type) {
                         RecurringType.EXPENSE -> MaterialTheme.colorScheme.errorContainer
                         RecurringType.SUBSCRIPTION -> MaterialTheme.colorScheme.secondaryContainer
-                        RecurringType.INCOME -> if (isDark) Color(0xFF1B5E20).copy(alpha = 0.5f) else Color(0xFFC8E6C9)
+                        RecurringType.INCOME -> MaterialTheme.colorScheme.incomeContainer
                     }
                 }
                 val contentColor = if (!isSelected) {
@@ -877,7 +885,7 @@ private fun RecurringSegmentedRow(
                     when (type) {
                         RecurringType.EXPENSE -> MaterialTheme.colorScheme.onErrorContainer
                         RecurringType.SUBSCRIPTION -> MaterialTheme.colorScheme.onSecondaryContainer
-                        RecurringType.INCOME -> if (isDark) Color(0xFFA5D6A7) else Color(0xFF1B5E20)
+                        RecurringType.INCOME -> MaterialTheme.colorScheme.onIncomeContainer
                     }
                 }
 

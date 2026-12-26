@@ -62,6 +62,7 @@ class DataQualityAuditEngineTest {
                 override suspend fun getAllUnlinkedTransactions(): List<TransactionEntity> = emptyList()
                 override suspend fun getTransactionsByRecurringItemId(recurringItemId: Long): List<TransactionEntity> = emptyList()
                 override suspend fun countTransactionsByReferenceNumber(referenceNumber: String): Int = 0
+                override suspend fun hasAnyTransactions(): Boolean = false
             },
             statementSnapshotDao = object : StatementSnapshotDao {
                 override suspend fun insertSnapshot(snapshot: StatementSnapshotEntity): Long = 0L

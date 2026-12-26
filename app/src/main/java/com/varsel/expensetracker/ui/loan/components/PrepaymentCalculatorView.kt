@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.varsel.expensetracker.domain.model.loan.LoanSummary
 import com.varsel.expensetracker.domain.model.loan.PrepaymentReductionType
 import com.varsel.expensetracker.domain.model.loan.PrepaymentSimulationResult
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import java.text.NumberFormat
 import java.util.*
 
@@ -106,14 +107,12 @@ fun PrepaymentCalculatorView(
                     fontWeight = FontWeight.Bold
                 )
 
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = extraLumpSumString,
                     onValueChange = { extraLumpSumString = it },
                     label = { Text("One-Time Lump Sum Prepayment (₹)") },
                     placeholder = { Text("e.g. 50000") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     leadingIcon = { Icon(Icons.Outlined.CurrencyRupee, contentDescription = null) },
-                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -133,14 +132,12 @@ fun PrepaymentCalculatorView(
                     }
                 }
 
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = extraMonthlyString,
                     onValueChange = { extraMonthlyString = it },
                     label = { Text("Extra Monthly EMI Contribution (₹/mo)") },
                     placeholder = { Text("e.g. 2000") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     leadingIcon = { Icon(Icons.Outlined.CurrencyRupee, contentDescription = null) },
-                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 

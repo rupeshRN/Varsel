@@ -29,13 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.domain.model.recurring.RecurringItem
 import com.varsel.expensetracker.domain.model.recurring.RecurringType
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
+import com.varsel.expensetracker.ui.theme.income
 import com.varsel.expensetracker.ui.theme.isDark
 import com.varsel.expensetracker.util.CurrencyFormatter
 import java.time.Instant
@@ -59,7 +61,7 @@ fun DashboardRecurringWidget(
     val displayItems = activeItems.take(3)
     val zoneId = ZoneId.systemDefault()
     val today = LocalDate.now(zoneId)
-    val dateFormatter = DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())
+    val dateFormatter = DateTimeFormatter.ofPattern("dd MMM", LocalLocale.current.platformLocale)
 
     Surface(
         modifier = modifier
@@ -175,11 +177,11 @@ fun DashboardRecurringWidget(
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = CategoryIconCatalog.iconFor(item.category),
+                                    CategoryIconGlyph(
+                                        categoryOrIconKey = item.category,
                                         contentDescription = item.category,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        iconSize = 18.dp
                                     )
                                 }
 
@@ -229,7 +231,7 @@ fun DashboardRecurringWidget(
                                         fontFeatureSettings = "tnum"
                                     ),
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isIncome) (if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)) else MaterialTheme.colorScheme.onSurface
+                                    color = if (isIncome) MaterialTheme.colorScheme.income else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }

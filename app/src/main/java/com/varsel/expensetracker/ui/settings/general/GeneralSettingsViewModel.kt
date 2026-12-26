@@ -318,4 +318,16 @@ val availableAccounts: StateFlow<List<String>> = combine(
             repository.setHomeLoansFilter(filter)
         }
     }
+
+    fun setUseCustomNumericKeypad(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setUseCustomNumericKeypad(enabled)
+        }
+    }
+
+    fun setScreenPrivacyEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setScreenPrivacyEnabled(enabled)
+        }
+    }
 }

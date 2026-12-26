@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -445,7 +446,7 @@ fun DataManagementScreen(
     val inspection = uiState.inspectedBackup
     if (inspection != null) {
         val backupDateStr = if (inspection.timestamp > 0) {
-            SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(inspection.timestamp))
+            SimpleDateFormat("dd MMM yyyy, hh:mm a", LocalLocale.current.platformLocale).format(Date(inspection.timestamp))
         } else {
             "Unknown date"
         }

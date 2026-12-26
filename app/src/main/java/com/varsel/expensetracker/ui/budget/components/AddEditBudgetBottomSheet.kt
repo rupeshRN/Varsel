@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
@@ -34,11 +35,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.data.local.entity.BudgetEntity
 import com.varsel.expensetracker.data.local.entity.CategoryEntity
 import com.varsel.expensetracker.domain.model.Transaction
 import com.varsel.expensetracker.ui.budget.BudgetCalculator
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -182,7 +183,6 @@ fun AddEditBudgetBottomSheet(
                 ) {
                     items(allCategoryOptions) { (catName, iconKey) ->
                         val isSelected = selectedCategory.equals(catName, ignoreCase = true)
-                        val icon = CategoryIconCatalog.iconFor(iconKey)
                         FilterChip(
                             selected = isSelected,
                             onClick = {
@@ -193,10 +193,11 @@ fun AddEditBudgetBottomSheet(
                             },
                             label = { Text(catName) },
                             leadingIcon = {
-                                Icon(
-                                    imageVector = icon,
+                                CategoryIconGlyph(
+                                    categoryOrIconKey = iconKey.ifBlank { catName },
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = LocalContentColor.current,
+                                    iconSize = 18.dp
                                 )
                             },
                             shape = RoundedCornerShape(12.dp)
@@ -331,7 +332,7 @@ fun AddEditBudgetBottomSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Budget Amount Field
-            OutlinedTextField(
+            NumericKeypadOutlinedTextField(
                 value = amountText,
                 onValueChange = { input ->
                     if (input.isEmpty() || input.all { it.isDigit() || it == '.' }) {
@@ -343,8 +344,6 @@ fun AddEditBudgetBottomSheet(
                 label = { Text(if (isGoal) "Target Amount (₹)" else "Budget Limit (₹)") },
                 placeholder = { Text("0") },
                 prefix = { Text("₹ ", fontWeight = FontWeight.Bold) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("budget_amount_input"),

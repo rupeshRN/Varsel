@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadBasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -269,7 +270,7 @@ fun ManualTransactionEditCard(
                         color = themeColor
                     )
                     Spacer(Modifier.width(10.dp))
-                    BasicTextField(
+                    NumericKeypadBasicTextField(
                         value = amount,
                         onValueChange = { input ->
                             if (input.isEmpty() || input.matches(Regex("^\\d*(\\.\\d{0,2})?$"))) {
@@ -282,8 +283,6 @@ fun ManualTransactionEditCard(
                             color = MaterialTheme.colorScheme.onSurface
                         ),
                         cursorBrush = SolidColor(themeColor),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
                         decorationBox = { innerTextField ->
                             Box(
                                 modifier = Modifier.fillMaxWidth(),

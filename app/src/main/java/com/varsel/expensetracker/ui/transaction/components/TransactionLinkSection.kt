@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import com.varsel.expensetracker.ui.components.keypad.NumericKeypadOutlinedTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -65,9 +66,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.varsel.expensetracker.category.CategoryIconCatalog
 import com.varsel.expensetracker.category.CategoryMetadata
 import com.varsel.expensetracker.domain.model.TransactionLinkGroup
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 import com.varsel.expensetracker.ui.design.CategoryPalette
 import com.varsel.expensetracker.ui.transaction.TransactionEventAllocationUiModel
 
@@ -260,7 +261,6 @@ private fun AllocationItemCard(
     onDelete: () -> Unit
 ) {
     val categoryColor = CategoryPalette.colorFor(allocation.category)
-    val categoryIcon = CategoryIconCatalog.iconFor(allocation.category)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -290,11 +290,11 @@ private fun AllocationItemCard(
                             .background(categoryColor.copy(alpha = 0.15f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = categoryIcon,
+                        CategoryIconGlyph(
+                            categoryOrIconKey = allocation.category,
                             contentDescription = allocation.category,
                             tint = categoryColor,
-                            modifier = Modifier.size(20.dp)
+                            iconSize = 20.dp
                         )
                     }
 
@@ -458,7 +458,6 @@ private fun CreateReportGroupDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     val currentCategoryColor = CategoryPalette.colorFor(category)
-                    val currentCategoryIcon = CategoryIconCatalog.iconFor(category)
 
                     OutlinedTextField(
                         value = category,
@@ -473,11 +472,11 @@ private fun CreateReportGroupDialog(
                                     .background(currentCategoryColor.copy(alpha = 0.2f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = currentCategoryIcon,
+                                CategoryIconGlyph(
+                                    categoryOrIconKey = category,
                                     contentDescription = null,
                                     tint = currentCategoryColor,
-                                    modifier = Modifier.size(14.dp)
+                                    iconSize = 14.dp
                                 )
                             }
                         },
@@ -495,7 +494,6 @@ private fun CreateReportGroupDialog(
                     ) {
                         availableCategories.forEach { cat ->
                             val catColor = CategoryPalette.colorFor(cat)
-                            val catIcon = CategoryIconCatalog.iconFor(cat)
 
                             DropdownMenuItem(
                                 text = {
@@ -510,11 +508,11 @@ private fun CreateReportGroupDialog(
                                                 .background(catColor.copy(alpha = 0.15f)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(
-                                                imageVector = catIcon,
+                                            CategoryIconGlyph(
+                                                categoryOrIconKey = cat,
                                                 contentDescription = null,
                                                 tint = catColor,
-                                                modifier = Modifier.size(14.dp)
+                                                iconSize = 14.dp
                                             )
                                         }
                                         Text(cat, fontWeight = if (cat == category) FontWeight.Bold else FontWeight.Normal)
@@ -548,7 +546,7 @@ private fun CreateReportGroupDialog(
                     }
                 }
 
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
                     label = { Text("Allocated Amount (₹)") },
@@ -556,8 +554,6 @@ private fun CreateReportGroupDialog(
                         Text("Max available: ₹%,.2f".format(maxAmount))
                     },
                     isError = amountText.isNotBlank() && !isValidAmount,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     enabled = !isSaving,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -656,7 +652,6 @@ private fun AllocateExistingGroupDialog(
                 ) {
                     val group = selectedGroup
                     val catColor = group?.let { CategoryPalette.colorFor(it.category) } ?: MaterialTheme.colorScheme.primary
-                    val catIcon = group?.let { CategoryIconCatalog.iconFor(it.category) } ?: Icons.Default.Event
 
                     OutlinedTextField(
                         value = selectedGroup?.groupName ?: "Select an Event",
@@ -671,12 +666,21 @@ private fun AllocateExistingGroupDialog(
                                     .background(catColor.copy(alpha = 0.2f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = catIcon,
-                                    contentDescription = null,
-                                    tint = catColor,
-                                    modifier = Modifier.size(14.dp)
-                                )
+                                if (group != null) {
+                                    CategoryIconGlyph(
+                                        categoryOrIconKey = group.category,
+                                        contentDescription = null,
+                                        tint = catColor,
+                                        iconSize = 14.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Event,
+                                        contentDescription = null,
+                                        tint = catColor,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupDropdownExpanded) },
@@ -693,7 +697,6 @@ private fun AllocateExistingGroupDialog(
                     ) {
                         availableGroups.forEach { grp ->
                             val itemColor = CategoryPalette.colorFor(grp.category)
-                            val itemIcon = CategoryIconCatalog.iconFor(grp.category)
 
                             DropdownMenuItem(
                                 text = {
@@ -708,11 +711,11 @@ private fun AllocateExistingGroupDialog(
                                                 .background(itemColor.copy(alpha = 0.15f)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(
-                                                imageVector = itemIcon,
+                                            CategoryIconGlyph(
+                                                categoryOrIconKey = grp.category,
                                                 contentDescription = null,
                                                 tint = itemColor,
-                                                modifier = Modifier.size(14.dp)
+                                                iconSize = 14.dp
                                             )
                                         }
                                         Column {
@@ -749,7 +752,7 @@ private fun AllocateExistingGroupDialog(
                     }
                 }
 
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
                     label = { Text("Allocated Amount (₹)") },
@@ -757,8 +760,6 @@ private fun AllocateExistingGroupDialog(
                         Text("Max available: ₹%,.2f".format(maxAmount))
                     },
                     isError = amountText.isNotBlank() && !isValidAmount,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     enabled = !isSaving,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -813,7 +814,6 @@ private fun EditAllocationAmountDialog(
     val isValidAmount = amountValue > 0.0 && amountValue <= (maxAmount + 0.01)
 
     val categoryColor = CategoryPalette.colorFor(allocation.category)
-    val categoryIcon = CategoryIconCatalog.iconFor(allocation.category)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -861,11 +861,11 @@ private fun EditAllocationAmountDialog(
                                 .background(categoryColor.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = categoryIcon,
+                            CategoryIconGlyph(
+                                categoryOrIconKey = allocation.category,
                                 contentDescription = null,
                                 tint = categoryColor,
-                                modifier = Modifier.size(18.dp)
+                                iconSize = 18.dp
                             )
                         }
 
@@ -902,7 +902,7 @@ private fun EditAllocationAmountDialog(
                     }
                 }
 
-                OutlinedTextField(
+                NumericKeypadOutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
                     label = { Text("Amount (₹)") },
@@ -910,8 +910,6 @@ private fun EditAllocationAmountDialog(
                         Text("Maximum allowed: ₹%,.2f".format(maxAmount))
                     },
                     isError = amountText.isNotBlank() && !isValidAmount,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )

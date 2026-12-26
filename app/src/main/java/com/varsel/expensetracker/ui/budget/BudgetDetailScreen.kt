@@ -44,6 +44,7 @@ import com.varsel.expensetracker.ui.budget.components.BudgetCircularGauge
 import com.varsel.expensetracker.ui.budget.components.BudgetProgressTrack
 import com.varsel.expensetracker.ui.budget.components.DailySpendingChart
 import com.varsel.expensetracker.ui.budget.components.GoalTxTypeBadge
+import com.varsel.expensetracker.ui.components.CategoryIconGlyph
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -394,11 +395,12 @@ fun BudgetDetailScreen(
                             modifier = Modifier.size(46.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = currentModel.categoryIcon,
-                                    contentDescription = null,
+                                CategoryIconGlyph(
+                                    categoryOrIconKey = currentModel.budget.iconName ?: currentModel.budget.categoryName,
+                                    contentDescription = currentModel.budget.categoryName,
                                     tint = accentColor,
-                                    modifier = Modifier.size(24.dp)
+                                    iconSize = 24.dp,
+                                    fallbackIcon = currentModel.categoryIcon
                                 )
                             }
                         }
