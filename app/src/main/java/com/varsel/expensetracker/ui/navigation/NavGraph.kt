@@ -33,6 +33,7 @@ import com.varsel.expensetracker.ui.loan.LoansScreen
 import com.varsel.expensetracker.ui.loan.add_edit.AddEditLoanScreen
 import com.varsel.expensetracker.ui.loan.detail.LoanDetailScreen
 import com.varsel.expensetracker.ui.more.MoreScreen
+import com.varsel.expensetracker.ui.motion.AppMotion
 import com.varsel.expensetracker.ui.category.CategoryTab
 import com.varsel.expensetracker.ui.quality.QualityDashboardScreen
 import com.varsel.expensetracker.ui.recurring.RecurringSubscriptionsScreen
@@ -49,6 +50,9 @@ import com.varsel.expensetracker.ui.transaction.TransactionScreen
 fun NavGraph(
     navController: NavHostController,
     innerPadding: PaddingValues,
+    topLevelRoutes: Set<String> = remember {
+        AppDestination.bottomBarItems.map { it.route }.toSet()
+    },
     onDashboardLoadingChanged: (Boolean) -> Unit = {},
     pendingQuickAddMode: com.varsel.expensetracker.ui.transaction.components.ManualEntryMode? = null,
     onConsumeQuickAddMode: () -> Unit = {}
@@ -57,7 +61,31 @@ fun NavGraph(
     NavHost(
         navController = navController,
         startDestination = AppDestination.Home.route,
-        modifier = Modifier.padding(innerPadding)
+        modifier = Modifier.padding(innerPadding),
+        enterTransition = {
+            val fromIndex = topLevelRoutes.indexOf(initialState.destination.route)
+            val toIndex = topLevelRoutes.indexOf(targetState.destination.route)
+            val forward = if (fromIndex >= 0 && toIndex >= 0) toIndex >= fromIndex else true
+            AppMotion.sharedAxisXEnter(forward = forward)
+        },
+        exitTransition = {
+            val fromIndex = topLevelRoutes.indexOf(initialState.destination.route)
+            val toIndex = topLevelRoutes.indexOf(targetState.destination.route)
+            val forward = if (fromIndex >= 0 && toIndex >= 0) toIndex >= fromIndex else true
+            AppMotion.sharedAxisXExit(forward = forward)
+        },
+        popEnterTransition = {
+            val fromIndex = topLevelRoutes.indexOf(initialState.destination.route)
+            val toIndex = topLevelRoutes.indexOf(targetState.destination.route)
+            val forward = if (fromIndex >= 0 && toIndex >= 0) toIndex >= fromIndex else false
+            AppMotion.sharedAxisXEnter(forward = forward)
+        },
+        popExitTransition = {
+            val fromIndex = topLevelRoutes.indexOf(initialState.destination.route)
+            val toIndex = topLevelRoutes.indexOf(targetState.destination.route)
+            val forward = if (fromIndex >= 0 && toIndex >= 0) toIndex >= fromIndex else false
+            AppMotion.sharedAxisXExit(forward = forward)
+        }
     ) {
 
         composable(AppDestination.Home.route) {
