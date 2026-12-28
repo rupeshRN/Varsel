@@ -2,7 +2,7 @@
 
 <img src="docs/featureGraphic.png" alt="Varsel Expense Tracker — Offline-First Personal Finance for Android" width="100%" />
 
-# VarSel Expense Tracker
+# Varsel Expense Tracker
 
 Read your bank statements directly on your device, auto-categorize transactions, track budgets, loans, payees, and cash flow — with **no server, no ads, no tracking, and zero internet permission**.
 
