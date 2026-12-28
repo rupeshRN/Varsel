@@ -373,7 +373,7 @@ private fun GitHubRepoCard(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "github.com/jeobida/varsel",
+                        text = "github.com/rupeshRN/varsel",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
