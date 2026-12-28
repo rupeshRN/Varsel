@@ -18,6 +18,7 @@ env:
     .github/
     /app/src/main/java/com/varsel/expensetracker/ui/about/AboutScreen.kt
     /README.md
+    /docs/
 
 jobs:
   mirror:
