@@ -16,6 +16,8 @@ env:
   #   *.md          keep all Markdown files at any depth
   MIRROR_SKIP: |
     .github/
+    /app/src/main/java/com/varsel/expensetracker/ui/about/AboutScreen.kt
+    /README.md
 
 jobs:
   mirror:
