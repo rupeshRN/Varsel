@@ -45,7 +45,7 @@ import com.varsel.expensetracker.data.local.AppDatabase
 import com.varsel.expensetracker.ui.changelog.WhatsNewBottomSheet
 import com.varsel.expensetracker.util.launch.ChangelogCatalog
 
-private const val GITHUB_REPO_URL = "https://github.com/jeobida/varsel"
+private const val GITHUB_REPO_URL = "https://github.com/rupeshRN/varsel"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
