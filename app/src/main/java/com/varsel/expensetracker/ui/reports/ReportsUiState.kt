@@ -2,6 +2,9 @@ package com.varsel.expensetracker.ui.reports
 
 import com.varsel.expensetracker.domain.engine.InsightsSummary
 import com.varsel.expensetracker.domain.engine.MonthlySplitTrendPoint
+import com.varsel.expensetracker.domain.engine.PayeeBreakdownResult
+import com.varsel.expensetracker.domain.engine.PayeeFilter
+import com.varsel.expensetracker.domain.engine.PayeeOverrides
 import com.varsel.expensetracker.domain.model.FinancialEventStatusFilter
 import com.varsel.expensetracker.domain.model.FinancialEventStatusSummary
 import com.varsel.expensetracker.util.AppError
@@ -195,7 +198,32 @@ val customEndDate: LocalDate = LocalDate.now(),
     /**
      * One-shot snackbar feedback (with optional Undo payload) after quick reclassification.
      */
-    val insightsFeedback: InsightsFeedback? = null
+    val insightsFeedback: InsightsFeedback? = null,
+
+    /**
+     * Switchable lens inside the Overview Breakdown card (Categories vs. Payees).
+     */
+    val breakdownLens: BreakdownLens = BreakdownLens.CATEGORIES,
+
+    /**
+     * Filter for the Payees lens inside the Overview Breakdown card.
+     */
+    val selectedPayeeFilter: PayeeFilter = PayeeFilter.ALL,
+
+    /**
+     * Grouped Top Merchants & Payees for Expenses in the active period/account filter.
+     */
+    val expensePayeeBreakdown: PayeeBreakdownResult = PayeeBreakdownResult(),
+
+    /**
+     * Grouped Top Payers / Sources for Income in the active period/account filter.
+     */
+    val incomePayeeBreakdown: PayeeBreakdownResult = PayeeBreakdownResult(),
+
+    /**
+     * One-shot snackbar feedback (with optional Undo snapshot) after payee edits.
+     */
+    val payeeFeedback: PayeeFeedback? = null
 ) {
 
     /**
@@ -508,6 +536,11 @@ enum class ReportsFlow {
     INCOME
 }
 
+enum class BreakdownLens {
+    CATEGORIES,
+    PAYEES
+}
+
 /**
  * Monthly cash-flow totals.
  */
@@ -600,5 +633,16 @@ data class InsightsFeedback(
     val categoryName: String? = null,
     val previousExplicitBucket: String? = null,
     val createdCategoryId: Long? = null
+)
+
+/**
+ * Feedback emitted after renaming, merging, reclassifying, or naming an unrecognized payee.
+ */
+data class PayeeFeedback(
+    val id: Long = System.currentTimeMillis(),
+    val message: String,
+    val previousOverrides: PayeeOverrides? = null,
+    val updatedTransactionId: Long? = null,
+    val previousTransactionDescription: String? = null
 )
 
