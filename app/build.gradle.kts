@@ -135,7 +135,7 @@ android {
         buildConfig = true
     }
 
-        dependenciesInfo {
+    dependenciesInfo {
         includeInApk = false
         includeInBundle = false
     }
